@@ -1,6 +1,7 @@
 package br.com.marejoias.bdd;
 
 import br.com.marejoias.catalog.service.ImageStorageService;
+import br.com.marejoias.payment.service.MercadoPagoPaymentService;
 import io.cucumber.spring.CucumberContextConfiguration;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -16,4 +17,7 @@ public class CucumberSpringConfiguration {
 
     @MockBean
     private ImageStorageService imageStorageService;
+
+    @MockBean
+    private MercadoPagoPaymentService mercadoPagoPaymentService;
 }

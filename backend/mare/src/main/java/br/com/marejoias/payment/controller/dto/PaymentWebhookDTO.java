@@ -1,8 +1,14 @@
 package br.com.marejoias.payment.controller.dto;
 
-import java.util.UUID;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record PaymentWebhookDTO(
-        UUID orderId,
-        PaymentResult paymentStatus
-) {}
+        Long id,
+        String type,
+        String action,
+        WebhookData data
+) {
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record WebhookData(String id) {}
+}
