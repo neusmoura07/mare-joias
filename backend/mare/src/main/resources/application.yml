@@ -42,6 +42,6 @@ mercadopago:
   access-token: ${MP_ACCESS_TOKEN:TEST-token-de-desenvolvimento}
   webhook-secret: ${MP_WEBHOOK_SECRET:test-webhook-secret-mare-joias}
   back-urls:
-    success: https://localhost:3000/checkout/sucesso
-    pending: https://localhost:3000/checkout/pendente
-    failure: https://localhost:3000/checkout/erro
+    success: ${MP_BACK_URL_SUCCESS:http://localhost:3000/checkout/sucesso}
+    pending: ${MP_BACK_URL_PENDING:http://localhost:3000/checkout/pendente}
+    failure: ${MP_BACK_URL_FAILURE:http://localhost:3000/checkout/erro}
