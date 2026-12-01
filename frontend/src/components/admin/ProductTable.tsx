@@ -6,9 +6,9 @@ export interface Product {
   sku: string;
   priceCents: number;
   stockQuantity: number;
-  imageUrl: string;
+  imageUrl: string | null;
   isActive: boolean;
-  category: { name: string };
+  categoryName: string | null;
 }
 
 interface ProductTableProps {
@@ -57,7 +57,7 @@ export function ProductTable({ produtos, loading, onActivate, onDeactivate }: Pr
                 </div>
               </td>
               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{produto.sku}</td>
-              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{produto?.category?.name || 'Sem categoria'}</td>
+              <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">{produto.categoryName || 'Sem categoria'}</td>
               <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
                 R$ {(produto.priceCents / 100).toFixed(2).replace('.', ',')}
               </td>
@@ -67,7 +67,7 @@ export function ProductTable({ produtos, loading, onActivate, onDeactivate }: Pr
                 </span>
               </td>
               <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
-                <Link to={`/admin/produtos/${produto.id}/editar`} className="text-indigo-600 hover:text-indigo-900">
+                <Link to="/admin/produtos/$id/editar" params={{ id: produto.id }} className="text-indigo-600 hover:text-indigo-900">
                   Editar
                 </Link>
                 {produto.isActive ? (

@@ -123,7 +123,7 @@ function VendasAdmin() {
                     <option value="PAID">Pago</option>
                     <option value="SHIPPED">Enviado</option>
                     <option value="DELIVERED">Entregue</option>
-                    <option value="CANCELED">Cancelado</option>
+                    <option value="CANCELLED">Cancelado</option>
                   </select>
                 </td>
               </tr>
