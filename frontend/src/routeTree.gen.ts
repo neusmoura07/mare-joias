@@ -15,6 +15,9 @@ import { Route as CatalogoRouteImport } from './routes/catalogo'
 import { Route as CheckoutRouteImport } from './routes/checkout'
 import { Route as PedidoConfirmadoRouteImport } from './routes/pedido-confirmado'
 import { Route as AdminVendasRouteImport } from './routes/admin.vendas'
+import { Route as CheckoutErroRouteImport } from './routes/checkout_.erro'
+import { Route as CheckoutPendenteRouteImport } from './routes/checkout_.pendente'
+import { Route as CheckoutSucessoRouteImport } from './routes/checkout_.sucesso'
 import { Route as ProdutoSlugRouteImport } from './routes/produto.$slug'
 import { Route as AdminProdutosIndexRouteImport } from './routes/admin.produtos.index'
 import { Route as AdminProdutosNovoRouteImport } from './routes/admin.produtos.novo'
@@ -50,6 +53,21 @@ const AdminVendasRoute = AdminVendasRouteImport.update({
   path: '/vendas',
   getParentRoute: () => AdminRoute,
 } as any)
+const CheckoutErroRoute = CheckoutErroRouteImport.update({
+  id: '/checkout_/erro',
+  path: '/checkout/erro',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CheckoutPendenteRoute = CheckoutPendenteRouteImport.update({
+  id: '/checkout_/pendente',
+  path: '/checkout/pendente',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CheckoutSucessoRoute = CheckoutSucessoRouteImport.update({
+  id: '/checkout_/sucesso',
+  path: '/checkout/sucesso',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ProdutoSlugRoute = ProdutoSlugRouteImport.update({
   id: '/produto/$slug',
   path: '/produto/$slug',
@@ -78,6 +96,9 @@ export interface FileRoutesByFullPath {
   '/checkout': typeof CheckoutRoute
   '/pedido-confirmado': typeof PedidoConfirmadoRoute
   '/admin/vendas': typeof AdminVendasRoute
+  '/checkout/erro': typeof CheckoutErroRoute
+  '/checkout/pendente': typeof CheckoutPendenteRoute
+  '/checkout/sucesso': typeof CheckoutSucessoRoute
   '/produto/$slug': typeof ProdutoSlugRoute
   '/admin/produtos/novo': typeof AdminProdutosNovoRoute
   '/admin/produtos/': typeof AdminProdutosIndexRoute
@@ -90,6 +111,9 @@ export interface FileRoutesByTo {
   '/checkout': typeof CheckoutRoute
   '/pedido-confirmado': typeof PedidoConfirmadoRoute
   '/admin/vendas': typeof AdminVendasRoute
+  '/checkout/erro': typeof CheckoutErroRoute
+  '/checkout/pendente': typeof CheckoutPendenteRoute
+  '/checkout/sucesso': typeof CheckoutSucessoRoute
   '/produto/$slug': typeof ProdutoSlugRoute
   '/admin/produtos/novo': typeof AdminProdutosNovoRoute
   '/admin/produtos': typeof AdminProdutosIndexRoute
@@ -103,6 +127,9 @@ export interface FileRoutesById {
   '/checkout': typeof CheckoutRoute
   '/pedido-confirmado': typeof PedidoConfirmadoRoute
   '/admin/vendas': typeof AdminVendasRoute
+  '/checkout_/erro': typeof CheckoutErroRoute
+  '/checkout_/pendente': typeof CheckoutPendenteRoute
+  '/checkout_/sucesso': typeof CheckoutSucessoRoute
   '/produto/$slug': typeof ProdutoSlugRoute
   '/admin/produtos/novo': typeof AdminProdutosNovoRoute
   '/admin/produtos/': typeof AdminProdutosIndexRoute
@@ -117,6 +144,9 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/pedido-confirmado'
     | '/admin/vendas'
+    | '/checkout/erro'
+    | '/checkout/pendente'
+    | '/checkout/sucesso'
     | '/produto/$slug'
     | '/admin/produtos/novo'
     | '/admin/produtos/'
@@ -129,6 +159,9 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/pedido-confirmado'
     | '/admin/vendas'
+    | '/checkout/erro'
+    | '/checkout/pendente'
+    | '/checkout/sucesso'
     | '/produto/$slug'
     | '/admin/produtos/novo'
     | '/admin/produtos'
@@ -141,6 +174,9 @@ export interface FileRouteTypes {
     | '/checkout'
     | '/pedido-confirmado'
     | '/admin/vendas'
+    | '/checkout_/erro'
+    | '/checkout_/pendente'
+    | '/checkout_/sucesso'
     | '/produto/$slug'
     | '/admin/produtos/novo'
     | '/admin/produtos/'
@@ -153,6 +189,9 @@ export interface RootRouteChildren {
   CatalogoRoute: typeof CatalogoRoute
   CheckoutRoute: typeof CheckoutRoute
   PedidoConfirmadoRoute: typeof PedidoConfirmadoRoute
+  CheckoutErroRoute: typeof CheckoutErroRoute
+  CheckoutPendenteRoute: typeof CheckoutPendenteRoute
+  CheckoutSucessoRoute: typeof CheckoutSucessoRoute
   ProdutoSlugRoute: typeof ProdutoSlugRoute
 }
 
@@ -199,6 +238,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/vendas'
       preLoaderRoute: typeof AdminVendasRouteImport
       parentRoute: typeof AdminRoute
+    }
+    '/checkout_/erro': {
+      id: '/checkout_/erro'
+      path: '/checkout/erro'
+      fullPath: '/checkout/erro'
+      preLoaderRoute: typeof CheckoutErroRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/checkout_/pendente': {
+      id: '/checkout_/pendente'
+      path: '/checkout/pendente'
+      fullPath: '/checkout/pendente'
+      preLoaderRoute: typeof CheckoutPendenteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/checkout_/sucesso': {
+      id: '/checkout_/sucesso'
+      path: '/checkout/sucesso'
+      fullPath: '/checkout/sucesso'
+      preLoaderRoute: typeof CheckoutSucessoRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/produto/$slug': {
       id: '/produto/$slug'
@@ -253,6 +313,9 @@ const rootRouteChildren: RootRouteChildren = {
   CatalogoRoute: CatalogoRoute,
   CheckoutRoute: CheckoutRoute,
   PedidoConfirmadoRoute: PedidoConfirmadoRoute,
+  CheckoutErroRoute: CheckoutErroRoute,
+  CheckoutPendenteRoute: CheckoutPendenteRoute,
+  CheckoutSucessoRoute: CheckoutSucessoRoute,
   ProdutoSlugRoute: ProdutoSlugRoute,
 }
 export const routeTree = rootRouteImport
