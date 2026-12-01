@@ -50,8 +50,7 @@ public class AuthStepDefs {
                 row.get("name"),
                 row.get("email"),
                 row.get("password"),
-                row.get("cpf"),
-                Role.valueOf(row.get("role"))
+                row.get("cpf")
         );
     }
 

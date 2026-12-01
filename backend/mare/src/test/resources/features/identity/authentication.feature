@@ -6,16 +6,16 @@ Funcionalidade: Autenticação e Registo de Utilizadores
 
   Cenário: Registo de um novo utilizador com sucesso
     Dado que eu tenho os seguintes dados de registo:
-      | name  | email             | password | cpf         | role     |
-      | Nuno  | nuno@teste.com    | 123456   | 11122233344 | CUSTOMER |
+      | name  | email             | password | cpf         |
+      | Nuno  | nuno@teste.com    | 123456   | 11122233344 |
     Quando eu envio um pedido POST para "/api/v1/auth/register" com esses dados
     Então a resposta deve ter o status 201
 
   Cenário: Falha ao registar utilizador com email duplicado
     Dado que já existe um utilizador com o email "nuno@teste.com" na base de dados
     E que eu tenho os seguintes dados de registo:
-      | name  | email             | password | cpf         | role     |
-      | Nuno2 | nuno@teste.com    | 654321   | 99988877766 | CUSTOMER |
+      | name  | email             | password | cpf         |
+      | Nuno2 | nuno@teste.com    | 654321   | 99988877766 |
     Quando eu envio um pedido POST para "/api/v1/auth/register" com esses dados
     Então a resposta deve ter o status 400
 

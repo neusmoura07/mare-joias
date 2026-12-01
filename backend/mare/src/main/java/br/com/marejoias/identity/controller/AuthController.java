@@ -4,6 +4,7 @@ import br.com.marejoias.identity.controller.dto.AuthenticationDTO;
 import br.com.marejoias.identity.controller.dto.LoginResponseDTO;
 import br.com.marejoias.identity.controller.dto.RegisterDTO;
 import br.com.marejoias.identity.domain.entity.User;
+import br.com.marejoias.identity.domain.enums.Role;
 import br.com.marejoias.identity.repository.UserRepository;
 import br.com.marejoias.identity.service.TokenService;
 import jakarta.validation.Valid;
@@ -52,7 +53,7 @@ public class AuthController {
                 .email(data.email())
                 .passwordHash(encryptedPassword) // Salvando o hash, e não a senha pura!
                 .cpf(data.cpf())
-                .role(data.role())
+                .role(Role.CUSTOMER)
                 .build();
 
         this.userRepository.save(newUser);
