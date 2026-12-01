@@ -14,6 +14,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
@@ -70,5 +71,26 @@ class CheckoutControllerTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.orderId").value(orderId.toString()))
                 .andExpect(jsonPath("$.paymentUrl").value(fakePaymentUrl));
+    }
+
+    @Test
+    @DisplayName("Deve retornar 403 Forbidden quando o endereço pertence a outro utilizador")
+    void shouldReturn403WhenAddressBelongsToAnotherUser() throws Exception {
+        String email = "cliente@teste.com";
+
+        when(checkoutService.processCheckout(eq(email), any(CheckoutRequestDTO.class)))
+                .thenThrow(new AccessDeniedException("Endereço não pertence ao usuário autenticado."));
+
+        CheckoutRequestDTO requestDto = new CheckoutRequestDTO(
+                UUID.randomUUID(),
+                List.of(new CheckoutItemDTO(UUID.randomUUID(), 1))
+        );
+
+        mockMvc.perform(post("/api/v1/checkout")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(requestDto))
+                        .principal(() -> email))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").value("Endereço não pertence ao usuário autenticado."));
     }
 }

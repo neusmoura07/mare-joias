@@ -12,6 +12,7 @@ import br.com.marejoias.checkout.repository.OrderItemRepository;
 import br.com.marejoias.checkout.repository.OrderRepository;
 import br.com.marejoias.checkout.service.CheckoutService;
 import br.com.marejoias.customer.domain.entity.Address;
+import br.com.marejoias.customer.domain.entity.Customer;
 import br.com.marejoias.customer.repository.AddressRepository;
 import br.com.marejoias.identity.domain.entity.User;
 import br.com.marejoias.identity.repository.UserRepository;
@@ -22,6 +23,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.access.AccessDeniedException;
 
 import java.util.List;
 import java.util.Optional;
@@ -64,7 +66,8 @@ class CheckoutServiceTest {
         String fakePaymentUrl = "https://sandbox.mercadopago.com.br/checkout/v1/redirect?pref_id=123";
 
         User mockUser = User.builder().id(UUID.randomUUID()).email(userEmail).build();
-        Address mockAddress = Address.builder().id(addressId).street("Rua das Joias, 100").build();
+        Address mockAddress = Address.builder().id(addressId).street("Rua das Joias, 100")
+                .customer(Customer.builder().id(mockUser.getId()).build()).build();
 
         Product mockProduct = Product.builder().name("Anel de Prata").priceCents(15000).build();
         ProductSize mockProductSize = ProductSize.builder().id(sizeId).product(mockProduct).sizeName("18").stockQuantity(10).build();
@@ -113,7 +116,8 @@ class CheckoutServiceTest {
         UUID sizeId = UUID.randomUUID();
 
         User mockUser = User.builder().id(UUID.randomUUID()).email(userEmail).build();
-        Address mockAddress = Address.builder().id(addressId).street("Endereço Teste").build();
+        Address mockAddress = Address.builder().id(addressId).street("Endereço Teste")
+                .customer(Customer.builder().id(mockUser.getId()).build()).build();
 
         Product mockProduct = Product.builder().name("Brinco de Diamante").priceCents(50000).build();
         ProductSize mockProductSize = ProductSize.builder().id(sizeId).product(mockProduct).sizeName("Único").stockQuantity(1).build();
@@ -147,7 +151,8 @@ class CheckoutServiceTest {
         UUID sizeId = UUID.randomUUID();
 
         User mockUser = User.builder().id(UUID.randomUUID()).email(userEmail).build();
-        Address mockAddress = Address.builder().id(addressId).street("Endereço Teste").build();
+        Address mockAddress = Address.builder().id(addressId).street("Endereço Teste")
+                .customer(Customer.builder().id(mockUser.getId()).build()).build();
 
         CheckoutRequestDTO requestDto = new CheckoutRequestDTO(
                 addressId,
@@ -164,6 +169,36 @@ class CheckoutServiceTest {
 
         assertTrue(exception.getMessage().contains("Tamanho de produto não encontrado"));
         verify(orderRepository, never()).save(any(Order.class));
+        verify(paymentService, never()).createPaymentPreference(any(), any());
+    }
+
+    @Test
+    @DisplayName("Deve lançar AccessDeniedException quando o endereço pertence a outro utilizador")
+    void shouldThrowAccessDeniedWhenAddressBelongsToAnotherUser() {
+        String userEmail = "cliente@teste.com";
+        UUID addressId = UUID.randomUUID();
+        UUID sizeId = UUID.randomUUID();
+
+        User mockUser = User.builder().id(UUID.randomUUID()).email(userEmail).build();
+        Customer otherCustomer = Customer.builder().id(UUID.randomUUID()).build();
+        Address mockAddress = Address.builder().id(addressId).street("Endereço Alheio")
+                .customer(otherCustomer).build();
+
+        CheckoutRequestDTO requestDto = new CheckoutRequestDTO(
+                addressId,
+                List.of(new CheckoutItemDTO(sizeId, 1))
+        );
+
+        when(userRepository.findByEmail(userEmail)).thenReturn(Optional.of(mockUser));
+        when(addressRepository.findById(addressId)).thenReturn(Optional.of(mockAddress));
+
+        assertThrows(AccessDeniedException.class, () -> checkoutService.processCheckout(userEmail, requestDto));
+
+        // Nenhum efeito colateral deve ocorrer antes da validação de posse
+        verify(productSizeRepository, never()).findById(any());
+        verify(productSizeRepository, never()).saveAll(any());
+        verify(orderRepository, never()).save(any(Order.class));
+        verify(orderItemRepository, never()).saveAll(any());
         verify(paymentService, never()).createPaymentPreference(any(), any());
     }
 }

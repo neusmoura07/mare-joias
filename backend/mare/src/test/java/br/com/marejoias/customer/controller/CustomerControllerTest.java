@@ -14,6 +14,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.UUID;
@@ -48,14 +49,37 @@ class CustomerControllerTest {
     @DisplayName("Deve retornar 204 No Content ao atualizar o cliente")
     void shouldReturn204WhenUpdatingCustomer() throws Exception {
         UUID customerId = UUID.randomUUID();
+        String email = "cliente@teste.com";
         CustomerUpdateDTO dto = new CustomerUpdateDTO("Nome Atualizado");
 
         mockMvc.perform(put("/api/v1/customers/" + customerId)
+                        .principal(() -> email)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(dto)))
                 .andExpect(status().isNoContent());
 
-        Mockito.verify(customerService, Mockito.times(1)).updateCustomer(eq(customerId), any(CustomerUpdateDTO.class));
+        Mockito.verify(customerService, Mockito.times(1))
+                .updateCustomer(eq(customerId), eq(email), any(CustomerUpdateDTO.class));
+    }
+
+    @Test
+    @DisplayName("Deve retornar 403 Forbidden ao tentar atualizar outro cliente")
+    void shouldReturn403WhenUpdatingAnotherCustomer() throws Exception {
+        UUID customerId = UUID.randomUUID();
+        String email = "cliente@teste.com";
+        CustomerUpdateDTO dto = new CustomerUpdateDTO("Nome Atualizado");
+
+        Mockito.doThrow(new AccessDeniedException("Você não tem permissão para alterar os dados de outro cliente."))
+                .when(customerService)
+                .updateCustomer(eq(customerId), eq(email), any(CustomerUpdateDTO.class));
+
+        mockMvc.perform(put("/api/v1/customers/" + customerId)
+                        .principal(() -> email)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(dto)))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message")
+                        .value("Você não tem permissão para alterar os dados de outro cliente."));
     }
 
     @Test

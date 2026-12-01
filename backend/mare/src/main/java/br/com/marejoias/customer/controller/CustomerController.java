@@ -20,8 +20,10 @@ public class CustomerController {
     private final CustomerService customerService;
 
     @PutMapping("/{id}")
-    public ResponseEntity<Void> updateCustomer(@PathVariable UUID id, @RequestBody CustomerUpdateDTO dto) {
-        customerService.updateCustomer(id, dto);
+    public ResponseEntity<Void> updateCustomer(@PathVariable UUID id,
+                                               Principal principal,
+                                               @RequestBody CustomerUpdateDTO dto) {
+        customerService.updateCustomer(id, principal.getName(), dto);
         return ResponseEntity.noContent().build();
     }
 
