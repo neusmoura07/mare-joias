@@ -2,16 +2,20 @@ package br.com.marejoias.payment.service;
 
 import br.com.marejoias.checkout.domain.entity.Order;
 import br.com.marejoias.checkout.domain.entity.OrderItem;
+import br.com.marejoias.payment.controller.dto.MercadoPagoPaymentDetails;
+import com.mercadopago.client.payment.PaymentClient;
 import com.mercadopago.client.preference.PreferenceBackUrlsRequest;
 import com.mercadopago.client.preference.PreferenceClient;
 import com.mercadopago.client.preference.PreferenceItemRequest;
 import com.mercadopago.client.preference.PreferenceRequest;
+import com.mercadopago.resources.payment.Payment;
 import com.mercadopago.resources.preference.Preference;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.UUID;
 
 @Service
 public class MercadoPagoPaymentService {
@@ -55,6 +59,7 @@ public class MercadoPagoPaymentService {
         try {
             PreferenceClient client = new PreferenceClient();
             Preference preference = client.create(preferenceRequest);
+            order.setPaymentGatewayId(preference.getId());
             return preference.getInitPoint();
 
         } catch (com.mercadopago.exceptions.MPApiException e) {
@@ -66,6 +71,33 @@ public class MercadoPagoPaymentService {
 
         } catch (Exception e) {
             throw new RuntimeException("Erro ao comunicar com o Mercado Pago", e);
+        }
+    }
+
+    public MercadoPagoPaymentDetails getPaymentDetails(Long paymentId) {
+        try {
+            Payment payment = new PaymentClient().get(paymentId);
+
+            String externalReference = payment.getExternalReference();
+            if (externalReference == null || externalReference.isBlank()) {
+                throw new IllegalArgumentException("Referência externa do pagamento inválida");
+            }
+
+            UUID orderId;
+            try {
+                orderId = UUID.fromString(externalReference);
+            } catch (IllegalArgumentException e) {
+                throw new IllegalArgumentException("Referência externa do pagamento inválida");
+            }
+
+            return new MercadoPagoPaymentDetails(
+                    String.valueOf(payment.getId()),
+                    orderId,
+                    payment.getStatus()
+            );
+
+        } catch (com.mercadopago.exceptions.MPException | com.mercadopago.exceptions.MPApiException e) {
+            throw new RuntimeException("Erro ao consultar o pagamento no Mercado Pago", e);
         }
     }
 }

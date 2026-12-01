@@ -96,6 +96,11 @@ public class CheckoutService {
 
         String paymentUrl = paymentService.createPaymentPreference(savedOrder, itemsToSave);
 
+        // Persiste o ID da preferência gerada no Mercado Pago, quando disponível
+        if (savedOrder.getPaymentGatewayId() != null) {
+            orderRepository.save(savedOrder);
+        }
+
         return new CheckoutResponseDTO(savedOrder.getId(), paymentUrl);
     }
 }
