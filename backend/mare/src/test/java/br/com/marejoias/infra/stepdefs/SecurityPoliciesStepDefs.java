@@ -1,6 +1,7 @@
 package br.com.marejoias.infra.stepdefs;
 
 import br.com.marejoias.bdd.HttpResponseContext;
+import br.com.marejoias.identity.repository.UserRepository;
 import br.com.marejoias.infra.ratelimit.RateLimitService;
 import io.cucumber.java.Before;
 import io.cucumber.java.pt.Dado;
@@ -10,8 +11,11 @@ import io.cucumber.java.pt.Quando;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.env.Environment;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -29,6 +33,12 @@ public class SecurityPoliciesStepDefs {
 
     @Autowired
     private RateLimitService rateLimitService;
+
+    @Autowired
+    private UserRepository userRepository;
+
+    @Autowired
+    private Environment environment;
 
     @Before
     public void restaurarPoliticasDeRateLimit() {
@@ -79,5 +89,19 @@ public class SecurityPoliciesStepDefs {
     @E("retornar o status HTTP {int} Too Many Requests")
     public void retornarOStatusHTTPTooManyRequests(int statusEsperado) throws Exception {
         httpResponse.getResultActions().andExpect(status().is(statusEsperado));
+    }
+
+    @Dado("que a aplicação está em execução com o perfil de testes")
+    public void queAAplicacaoEstaEmExecucaoComOPerfilDeTestes() {
+        for (String perfilAtivo : environment.getActiveProfiles()) {
+            assertNotEquals("dev", perfilAtivo,
+                    "O perfil dev não deve estar ativo na suíte de testes");
+        }
+    }
+
+    @Então("o utilizador {string} não deve existir na base de dados")
+    public void oUtilizadorNaoDeveExistirNaBaseDeDados(String email) {
+        assertTrue(userRepository.findByEmail(email).isEmpty(),
+                "O utilizador " + email + " não deve ser criado automaticamente fora do perfil dev");
     }
 }
