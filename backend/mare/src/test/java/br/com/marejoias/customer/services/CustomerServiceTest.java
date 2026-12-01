@@ -13,6 +13,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.util.ArrayList;
@@ -36,18 +37,40 @@ class CustomerServiceTest {
     @DisplayName("Deve atualizar o nome do cliente com sucesso")
     void shouldUpdateCustomerNameSuccessfully() {
         UUID customerId = UUID.randomUUID();
+        String email = "cliente@teste.com";
         Customer mockCustomer = new Customer();
         mockCustomer.setId(customerId);
         mockCustomer.setName("Nome Antigo");
+        mockCustomer.setEmail(email);
 
         CustomerUpdateDTO dto = new CustomerUpdateDTO("Nome Novo");
 
         Mockito.when(customerRepository.findById(customerId)).thenReturn(Optional.of(mockCustomer));
 
-        customerService.updateCustomer(customerId, dto);
+        customerService.updateCustomer(customerId, email, dto);
 
         assertEquals("Nome Novo", mockCustomer.getName());
         Mockito.verify(customerRepository, Mockito.times(1)).save(mockCustomer);
+    }
+
+    @Test
+    @DisplayName("Deve lançar AccessDeniedException ao tentar atualizar outro cliente")
+    void shouldThrowAccessDeniedWhenUpdatingAnotherCustomer() {
+        UUID customerId = UUID.randomUUID();
+        Customer mockCustomer = new Customer();
+        mockCustomer.setId(customerId);
+        mockCustomer.setName("Nome Antigo");
+        mockCustomer.setEmail("outro@teste.com");
+
+        CustomerUpdateDTO dto = new CustomerUpdateDTO("Nome Novo");
+
+        Mockito.when(customerRepository.findById(customerId)).thenReturn(Optional.of(mockCustomer));
+
+        assertThrows(AccessDeniedException.class,
+                () -> customerService.updateCustomer(customerId, "cliente@teste.com", dto));
+
+        assertEquals("Nome Antigo", mockCustomer.getName());
+        Mockito.verify(customerRepository, Mockito.never()).save(Mockito.any());
     }
 
     @Test

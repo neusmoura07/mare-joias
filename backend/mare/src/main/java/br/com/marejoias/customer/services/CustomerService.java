@@ -6,7 +6,9 @@ import br.com.marejoias.customer.domain.entity.Address;
 import br.com.marejoias.customer.domain.entity.Customer;
 import br.com.marejoias.customer.exception.MaxAddressesReachedException;
 import br.com.marejoias.customer.repository.CustomerRepository;
+import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -18,9 +20,13 @@ public class CustomerService {
 
     private final CustomerRepository customerRepository;
 
-    public void updateCustomer(UUID customerId, CustomerUpdateDTO dto) {
+    public void updateCustomer(UUID customerId, String authenticatedEmail, CustomerUpdateDTO dto) {
         Customer customer = customerRepository.findById(customerId)
-                .orElseThrow(() -> new RuntimeException("Cliente não encontrado"));
+                .orElseThrow(() -> new EntityNotFoundException("Cliente não encontrado"));
+
+        if (customer.getEmail() == null || !customer.getEmail().equalsIgnoreCase(authenticatedEmail)) {
+            throw new AccessDeniedException("Você não tem permissão para alterar os dados de outro cliente.");
+        }
 
         customer.setName(dto.name());
 

@@ -14,7 +14,9 @@ import br.com.marejoias.customer.repository.AddressRepository;
 import br.com.marejoias.identity.domain.entity.User;
 import br.com.marejoias.identity.repository.UserRepository;
 import br.com.marejoias.payment.service.MercadoPagoPaymentService;
+import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -38,10 +40,15 @@ public class CheckoutService {
     public CheckoutResponseDTO processCheckout(String userEmail, CheckoutRequestDTO request) {
 
         User user = userRepository.findByEmail(userEmail)
-                .orElseThrow(() -> new RuntimeException("Cliente não encontrado."));
+                .orElseThrow(() -> new EntityNotFoundException("Cliente não encontrado."));
 
         Address address = addressRepository.findById(request.addressId())
-                .orElseThrow(() -> new RuntimeException("Endereço não encontrado."));
+                .orElseThrow(() -> new EntityNotFoundException("Endereço não encontrado."));
+
+        // IDOR: garante que o endereço pertence ao utilizador autenticado antes de qualquer efeito colateral
+        if (address.getCustomer() == null || !address.getCustomer().getId().equals(user.getId())) {
+            throw new AccessDeniedException("Endereço não pertence ao usuário autenticado.");
+        }
 
         List<OrderItem> itemsToSave = new ArrayList<>();
         List<ProductSize> sizesToUpdate = new ArrayList<>();
