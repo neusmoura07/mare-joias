@@ -18,3 +18,7 @@ Funcionalidade: Políticas de Segurança de Rede (CORS e Rate Limit)
     Quando esse mesmo IP enviar a 6ª requisição GET para "/api/v1/products"
     Então o sistema deve interceptar e recusar a requisição
     E retornar o status HTTP 429 Too Many Requests
+
+  Cenário: Não criar utilizador administrador de desenvolvimento fora do perfil dev
+    Dado que a aplicação está em execução com o perfil de testes
+    Então o utilizador "admin@marejoias.com" não deve existir na base de dados

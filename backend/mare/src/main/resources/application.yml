@@ -3,13 +3,13 @@ spring:
     name: joalheria-api
 
   datasource:
-    url: jdbc:postgresql://localhost:5432/joalheria_db
-    username: postgres
-    password: password
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/joalheria_db}
+    username: ${DB_USERNAME:postgres}
+    password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
 
   jpa:
-    show-sql: true
+    show-sql: false
     properties:
       hibernate:
         format_sql: true
@@ -18,30 +18,31 @@ spring:
 
   flyway:
     enabled: true
-    baseline-on-migrate: true
+    baseline-on-migrate: false
+    locations: classpath:db/migration
 
 server:
   port: 8080
   error:
-    include-message: always
-    include-binding-errors: always
+    include-message: never
+    include-binding-errors: never
 
 api:
   security:
     token:
-      secret: ${JWT_SECRET:minha-senha-super-secreta-mare-joias-123}
+      secret: ${JWT_SECRET}
   cors:
-    allowed-origins: http://localhost:3000,http://localhost:8081
+    allowed-origins: ${CORS_ALLOWED_ORIGINS}
   rate-limit:
-    requests-per-minute: 100
+    requests-per-minute: ${RATE_LIMIT_RPM:100}
 
 cloudinary:
-  url: ${CLOUDINARY_URL:cloudinary://111111111111111:senha-falsa@mare-joias}
+  url: ${CLOUDINARY_URL}
 
 mercadopago:
-  access-token: ${MP_ACCESS_TOKEN:TEST-token-de-desenvolvimento}
-  webhook-secret: ${MP_WEBHOOK_SECRET:test-webhook-secret-mare-joias}
+  access-token: ${MP_ACCESS_TOKEN}
+  webhook-secret: ${MP_WEBHOOK_SECRET}
   back-urls:
-    success: ${MP_BACK_URL_SUCCESS:http://localhost:3000/checkout/sucesso}
-    pending: ${MP_BACK_URL_PENDING:http://localhost:3000/checkout/pendente}
-    failure: ${MP_BACK_URL_FAILURE:http://localhost:3000/checkout/erro}
+    success: ${MP_BACK_URL_SUCCESS}
+    pending: ${MP_BACK_URL_PENDING}
+    failure: ${MP_BACK_URL_FAILURE}
