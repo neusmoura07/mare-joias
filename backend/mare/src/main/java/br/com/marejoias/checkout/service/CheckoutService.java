@@ -2,6 +2,7 @@ package br.com.marejoias.checkout.service;
 
 import br.com.marejoias.catalog.domain.entity.ProductSize;
 import br.com.marejoias.catalog.repository.ProductSizeRepository;
+import br.com.marejoias.checkout.controller.dto.CheckoutItemDTO;
 import br.com.marejoias.checkout.controller.dto.CheckoutRequestDTO;
 import br.com.marejoias.checkout.controller.dto.CheckoutResponseDTO;
 import br.com.marejoias.checkout.domain.entity.Order;
@@ -21,7 +22,11 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
@@ -51,19 +56,31 @@ public class CheckoutService {
         }
 
         List<OrderItem> itemsToSave = new ArrayList<>();
-        List<ProductSize> sizesToUpdate = new ArrayList<>();
         int totalGeralCents = 0;
 
-        for (var itemDto : request.items()) {
-            ProductSize productSize = productSizeRepository.findById(itemDto.sizeId())
-                    .orElseThrow(() -> new RuntimeException("Tamanho de produto não encontrado."));
+        // Adquire os locks sempre na mesma ordem (sizeId) para evitar deadlock
+        // entre checkouts concorrentes que compram os mesmos tamanhos.
+        List<CheckoutItemDTO> orderedItems = request.items().stream()
+                .sorted(Comparator.comparing(CheckoutItemDTO::sizeId))
+                .toList();
+
+        // Reaproveita a instância já bloqueada na transação quando o mesmo
+        // sizeId aparece em mais de uma linha do carrinho.
+        Map<UUID, ProductSize> lockedSizes = new HashMap<>();
+
+        for (CheckoutItemDTO itemDto : orderedItems) {
+            ProductSize productSize = lockedSizes.get(itemDto.sizeId());
+            if (productSize == null) {
+                productSize = productSizeRepository.findByIdForUpdate(itemDto.sizeId())
+                        .orElseThrow(() -> new RuntimeException("Tamanho de produto não encontrado."));
+                lockedSizes.put(itemDto.sizeId(), productSize);
+            }
 
             if (productSize.getStockQuantity() < itemDto.quantity()) {
                 throw new IllegalStateException("Estoque insuficiente para o produto " + productSize.getProduct().getName());
             }
 
             productSize.setStockQuantity(productSize.getStockQuantity() - itemDto.quantity());
-            sizesToUpdate.add(productSize);
 
             OrderItem orderItem = OrderItem.builder()
                     .product(productSize.getProduct())
@@ -77,7 +94,7 @@ public class CheckoutService {
             totalGeralCents += (orderItem.getUnitPriceCentsSnapshot() * orderItem.getQuantity());
         }
 
-        productSizeRepository.saveAll(sizesToUpdate);
+        productSizeRepository.saveAll(lockedSizes.values());
 
         Order order = Order.builder()
                 .user(user)

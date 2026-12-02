@@ -93,7 +93,9 @@ public class MercadoPagoPaymentService {
             return new MercadoPagoPaymentDetails(
                     String.valueOf(payment.getId()),
                     orderId,
-                    payment.getStatus()
+                    payment.getStatus(),
+                    payment.getTransactionAmount(),
+                    payment.getCurrencyId()
             );
 
         } catch (com.mercadopago.exceptions.MPException | com.mercadopago.exceptions.MPApiException e) {
