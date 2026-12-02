@@ -7,7 +7,6 @@ import br.com.marejoias.checkout.controller.dto.CheckoutItemDTO;
 import br.com.marejoias.checkout.controller.dto.CheckoutRequestDTO;
 import br.com.marejoias.checkout.controller.dto.CheckoutResponseDTO;
 import br.com.marejoias.checkout.domain.entity.Order;
-import br.com.marejoias.checkout.domain.entity.OrderStatus;
 import br.com.marejoias.checkout.repository.OrderItemRepository;
 import br.com.marejoias.checkout.repository.OrderRepository;
 import br.com.marejoias.checkout.service.CheckoutService;
@@ -20,6 +19,7 @@ import br.com.marejoias.payment.service.MercadoPagoPaymentService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -56,116 +56,234 @@ class CheckoutServiceTest {
     @InjectMocks
     private CheckoutService checkoutService;
 
+    private static final String USER_EMAIL = "cliente@teste.com";
+
+    private User userWithId(UUID id) {
+        return User.builder().id(id).email(USER_EMAIL).build();
+    }
+
+    private Address addressOwnedBy(User user) {
+        return Address.builder()
+                .id(UUID.randomUUID())
+                .street("Rua das Joias, 100")
+                .customer(Customer.builder().id(user.getId()).build())
+                .build();
+    }
+
+    private void stubOrderIdOnSave() {
+        when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> {
+            Order o = invocation.getArgument(0);
+            o.setId(UUID.randomUUID());
+            return o;
+        });
+    }
+
     @Test
     @DisplayName("Deve processar o checkout com sucesso, calcular o total, baixar estoque e retornar DTO com link de pagamento")
     void shouldProcessCheckoutSuccessfullyWhenStockIsSufficient() {
-        // 1. Preparação
-        String userEmail = "cliente@teste.com";
         UUID addressId = UUID.randomUUID();
         UUID sizeId = UUID.randomUUID();
         String fakePaymentUrl = "https://sandbox.mercadopago.com.br/checkout/v1/redirect?pref_id=123";
 
-        User mockUser = User.builder().id(UUID.randomUUID()).email(userEmail).build();
-        Address mockAddress = Address.builder().id(addressId).street("Rua das Joias, 100")
-                .customer(Customer.builder().id(mockUser.getId()).build()).build();
+        User user = userWithId(UUID.randomUUID());
+        Address address = addressOwnedBy(user);
 
-        Product mockProduct = Product.builder().name("Anel de Prata").priceCents(15000).build();
-        ProductSize mockProductSize = ProductSize.builder().id(sizeId).product(mockProduct).sizeName("18").stockQuantity(10).build();
+        Product product = Product.builder().name("Anel de Prata").priceCents(15000).build();
+        ProductSize productSize = ProductSize.builder()
+                .id(sizeId).product(product).sizeName("18").stockQuantity(10).build();
 
         CheckoutRequestDTO requestDto = new CheckoutRequestDTO(
                 addressId,
                 List.of(new CheckoutItemDTO(sizeId, 2)) // 2 unidades x 15000 = 30000
         );
 
-        // 2. Mocks
-        when(userRepository.findByEmail(userEmail)).thenReturn(Optional.of(mockUser));
-        when(addressRepository.findById(addressId)).thenReturn(Optional.of(mockAddress));
-        when(productSizeRepository.findById(sizeId)).thenReturn(Optional.of(mockProductSize));
-        when(orderRepository.save(any(Order.class))).thenAnswer(invocation -> {
-            Order o = invocation.getArgument(0);
-            o.setId(UUID.randomUUID()); // Injeta um ID falso para simular o banco
-            return o;
-        });
-
-        // Simula o Mercado Pago a devolver um link
+        when(userRepository.findByEmail(USER_EMAIL)).thenReturn(Optional.of(user));
+        when(addressRepository.findById(addressId)).thenReturn(Optional.of(address));
+        when(productSizeRepository.findByIdForUpdate(sizeId)).thenReturn(Optional.of(productSize));
+        stubOrderIdOnSave();
         when(paymentService.createPaymentPreference(any(Order.class), anyList())).thenReturn(fakePaymentUrl);
 
-        // 3. Ação
-        // AGORA RETORNA CheckoutResponseDTO E NÃO MAIS A ENTIDADE Order
-        CheckoutResponseDTO result = checkoutService.processCheckout(userEmail, requestDto);
+        CheckoutResponseDTO result = checkoutService.processCheckout(USER_EMAIL, requestDto);
 
-        // 4. Verificações (Asserts)
         assertNotNull(result);
         assertNotNull(result.orderId());
         assertEquals(fakePaymentUrl, result.paymentUrl());
 
         // Verifica se o estoque foi deduzido em memória
-        assertEquals(8, mockProductSize.getStockQuantity());
+        assertEquals(8, productSize.getStockQuantity());
+        // A baixa usa o lock pessimista, nunca a leitura simples
+        verify(productSizeRepository, times(1)).findByIdForUpdate(sizeId);
+        verify(productSizeRepository, never()).findById(any());
         verify(productSizeRepository, times(1)).saveAll(any());
         verify(orderItemRepository, times(1)).saveAll(any());
         verify(orderRepository, atLeastOnce()).save(any(Order.class));
-        // Garante que o MercadoPagoPaymentService foi chamado
         verify(paymentService, times(1)).createPaymentPreference(any(Order.class), anyList());
+    }
+
+    @Test
+    @DisplayName("Deve adquirir locks sempre em ordem crescente de sizeId para evitar deadlock")
+    void shouldAcquireLocksInAscendingSizeIdOrder() {
+        UUID addressId = UUID.randomUUID();
+        UUID smallerSizeId = UUID.fromString("00000000-0000-0000-0000-000000000001");
+        UUID largerSizeId = UUID.fromString("00000000-0000-0000-0000-000000000002");
+
+        User user = userWithId(UUID.randomUUID());
+        Address address = addressOwnedBy(user);
+
+        Product product = Product.builder().name("Colar").priceCents(1000).build();
+        ProductSize smaller = ProductSize.builder()
+                .id(smallerSizeId).product(product).sizeName("16").stockQuantity(10).build();
+        ProductSize larger = ProductSize.builder()
+                .id(largerSizeId).product(product).sizeName("18").stockQuantity(10).build();
+
+        // Carrinho chega com a ordem inversa de propósito
+        CheckoutRequestDTO requestDto = new CheckoutRequestDTO(
+                addressId,
+                List.of(
+                        new CheckoutItemDTO(largerSizeId, 1),
+                        new CheckoutItemDTO(smallerSizeId, 1)
+                )
+        );
+
+        when(userRepository.findByEmail(USER_EMAIL)).thenReturn(Optional.of(user));
+        when(addressRepository.findById(addressId)).thenReturn(Optional.of(address));
+        when(productSizeRepository.findByIdForUpdate(smallerSizeId)).thenReturn(Optional.of(smaller));
+        when(productSizeRepository.findByIdForUpdate(largerSizeId)).thenReturn(Optional.of(larger));
+        stubOrderIdOnSave();
+        when(paymentService.createPaymentPreference(any(Order.class), anyList())).thenReturn("https://mp");
+
+        checkoutService.processCheckout(USER_EMAIL, requestDto);
+
+        InOrder inOrder = inOrder(productSizeRepository);
+        inOrder.verify(productSizeRepository).findByIdForUpdate(smallerSizeId);
+        inOrder.verify(productSizeRepository).findByIdForUpdate(largerSizeId);
+    }
+
+    @Test
+    @DisplayName("Deve reutilizar o mesmo lock e somar quantidades quando o sizeId aparece repetido no carrinho")
+    void shouldReuseLockedSizeWhenSameSizeIdAppearsMoreThanOnce() {
+        UUID addressId = UUID.randomUUID();
+        UUID sizeId = UUID.randomUUID();
+
+        User user = userWithId(UUID.randomUUID());
+        Address address = addressOwnedBy(user);
+
+        Product product = Product.builder().name("Anel de Ouro").priceCents(20000).build();
+        ProductSize productSize = ProductSize.builder()
+                .id(sizeId).product(product).sizeName("18").stockQuantity(10).build();
+
+        CheckoutRequestDTO requestDto = new CheckoutRequestDTO(
+                addressId,
+                List.of(
+                        new CheckoutItemDTO(sizeId, 2),
+                        new CheckoutItemDTO(sizeId, 3)
+                )
+        );
+
+        when(userRepository.findByEmail(USER_EMAIL)).thenReturn(Optional.of(user));
+        when(addressRepository.findById(addressId)).thenReturn(Optional.of(address));
+        when(productSizeRepository.findByIdForUpdate(sizeId)).thenReturn(Optional.of(productSize));
+        stubOrderIdOnSave();
+        when(paymentService.createPaymentPreference(any(Order.class), anyList())).thenReturn("https://mp");
+
+        checkoutService.processCheckout(USER_EMAIL, requestDto);
+
+        // 10 - 2 - 3 = 5, com apenas uma consulta com lock
+        assertEquals(5, productSize.getStockQuantity());
+        verify(productSizeRepository, times(1)).findByIdForUpdate(sizeId);
+        verify(productSizeRepository, times(1)).saveAll(any());
+        verify(orderItemRepository, times(1)).saveAll(any());
+    }
+
+    @Test
+    @DisplayName("Deve lançar exceção quando o estoque combinado de linhas repetidas for insuficiente")
+    void shouldThrowExceptionWhenRepeatedSizeExceedsStockCombined() {
+        UUID addressId = UUID.randomUUID();
+        UUID sizeId = UUID.randomUUID();
+
+        User user = userWithId(UUID.randomUUID());
+        Address address = addressOwnedBy(user);
+
+        Product product = Product.builder().name("Brinco").priceCents(5000).build();
+        ProductSize productSize = ProductSize.builder()
+                .id(sizeId).product(product).sizeName("Único").stockQuantity(3).build();
+
+        CheckoutRequestDTO requestDto = new CheckoutRequestDTO(
+                addressId,
+                List.of(
+                        new CheckoutItemDTO(sizeId, 2),
+                        new CheckoutItemDTO(sizeId, 2) // total 4 > 3
+                )
+        );
+
+        when(userRepository.findByEmail(USER_EMAIL)).thenReturn(Optional.of(user));
+        when(addressRepository.findById(addressId)).thenReturn(Optional.of(address));
+        when(productSizeRepository.findByIdForUpdate(sizeId)).thenReturn(Optional.of(productSize));
+
+        IllegalStateException exception = assertThrows(IllegalStateException.class,
+                () -> checkoutService.processCheckout(USER_EMAIL, requestDto));
+
+        assertTrue(exception.getMessage().contains("Estoque insuficiente"));
+        verify(productSizeRepository, times(1)).findByIdForUpdate(sizeId);
+        verify(productSizeRepository, never()).saveAll(any());
+        verify(orderRepository, never()).save(any(Order.class));
+        verify(orderItemRepository, never()).saveAll(any());
+        verify(paymentService, never()).createPaymentPreference(any(), any());
     }
 
     @Test
     @DisplayName("Deve lançar exceção e impedir o checkout (sem chamar o Gateway) quando o estoque for insuficiente")
     void shouldThrowExceptionWhenStockIsInsufficient() {
-        String userEmail = "cliente@teste.com";
         UUID addressId = UUID.randomUUID();
         UUID sizeId = UUID.randomUUID();
 
-        User mockUser = User.builder().id(UUID.randomUUID()).email(userEmail).build();
-        Address mockAddress = Address.builder().id(addressId).street("Endereço Teste")
-                .customer(Customer.builder().id(mockUser.getId()).build()).build();
+        User user = userWithId(UUID.randomUUID());
+        Address address = addressOwnedBy(user);
 
-        Product mockProduct = Product.builder().name("Brinco de Diamante").priceCents(50000).build();
-        ProductSize mockProductSize = ProductSize.builder().id(sizeId).product(mockProduct).sizeName("Único").stockQuantity(1).build();
+        Product product = Product.builder().name("Brinco de Diamante").priceCents(50000).build();
+        ProductSize productSize = ProductSize.builder()
+                .id(sizeId).product(product).sizeName("Único").stockQuantity(1).build();
 
         CheckoutRequestDTO requestDto = new CheckoutRequestDTO(
                 addressId,
                 List.of(new CheckoutItemDTO(sizeId, 2)) // Tentando comprar 2
         );
 
-        when(userRepository.findByEmail(userEmail)).thenReturn(Optional.of(mockUser));
-        when(addressRepository.findById(addressId)).thenReturn(Optional.of(mockAddress));
-        when(productSizeRepository.findById(sizeId)).thenReturn(Optional.of(mockProductSize));
+        when(userRepository.findByEmail(USER_EMAIL)).thenReturn(Optional.of(user));
+        when(addressRepository.findById(addressId)).thenReturn(Optional.of(address));
+        when(productSizeRepository.findByIdForUpdate(sizeId)).thenReturn(Optional.of(productSize));
 
-        IllegalStateException exception = assertThrows(IllegalStateException.class, () -> {
-            checkoutService.processCheckout(userEmail, requestDto);
-        });
+        IllegalStateException exception = assertThrows(IllegalStateException.class,
+                () -> checkoutService.processCheckout(USER_EMAIL, requestDto));
 
         assertTrue(exception.getMessage().contains("Estoque insuficiente"));
 
         // Verifica que o pedido NUNCA foi salvo e o Gateway NUNCA foi chamado
         verify(orderRepository, never()).save(any(Order.class));
-        verify(orderItemRepository, never()).save(any());
+        verify(orderItemRepository, never()).saveAll(any());
         verify(paymentService, never()).createPaymentPreference(any(), any());
     }
 
     @Test
     @DisplayName("Deve lançar exceção quando o tamanho do produto informado não existir no catálogo")
     void shouldThrowExceptionWhenProductSizeNotFound() {
-        String userEmail = "cliente@teste.com";
         UUID addressId = UUID.randomUUID();
         UUID sizeId = UUID.randomUUID();
 
-        User mockUser = User.builder().id(UUID.randomUUID()).email(userEmail).build();
-        Address mockAddress = Address.builder().id(addressId).street("Endereço Teste")
-                .customer(Customer.builder().id(mockUser.getId()).build()).build();
+        User user = userWithId(UUID.randomUUID());
+        Address address = addressOwnedBy(user);
 
         CheckoutRequestDTO requestDto = new CheckoutRequestDTO(
                 addressId,
                 List.of(new CheckoutItemDTO(sizeId, 1))
         );
 
-        when(userRepository.findByEmail(userEmail)).thenReturn(Optional.of(mockUser));
-        when(addressRepository.findById(addressId)).thenReturn(Optional.of(mockAddress));
-        when(productSizeRepository.findById(sizeId)).thenReturn(Optional.empty());
+        when(userRepository.findByEmail(USER_EMAIL)).thenReturn(Optional.of(user));
+        when(addressRepository.findById(addressId)).thenReturn(Optional.of(address));
+        when(productSizeRepository.findByIdForUpdate(sizeId)).thenReturn(Optional.empty());
 
-        RuntimeException exception = assertThrows(RuntimeException.class, () -> {
-            checkoutService.processCheckout(userEmail, requestDto);
-        });
+        RuntimeException exception = assertThrows(RuntimeException.class,
+                () -> checkoutService.processCheckout(USER_EMAIL, requestDto));
 
         assertTrue(exception.getMessage().contains("Tamanho de produto não encontrado"));
         verify(orderRepository, never()).save(any(Order.class));
@@ -175,27 +293,30 @@ class CheckoutServiceTest {
     @Test
     @DisplayName("Deve lançar AccessDeniedException quando o endereço pertence a outro utilizador")
     void shouldThrowAccessDeniedWhenAddressBelongsToAnotherUser() {
-        String userEmail = "cliente@teste.com";
         UUID addressId = UUID.randomUUID();
         UUID sizeId = UUID.randomUUID();
 
-        User mockUser = User.builder().id(UUID.randomUUID()).email(userEmail).build();
+        User user = userWithId(UUID.randomUUID());
         Customer otherCustomer = Customer.builder().id(UUID.randomUUID()).build();
-        Address mockAddress = Address.builder().id(addressId).street("Endereço Alheio")
-                .customer(otherCustomer).build();
+        Address address = Address.builder()
+                .id(addressId)
+                .street("Endereço Alheio")
+                .customer(otherCustomer)
+                .build();
 
         CheckoutRequestDTO requestDto = new CheckoutRequestDTO(
                 addressId,
                 List.of(new CheckoutItemDTO(sizeId, 1))
         );
 
-        when(userRepository.findByEmail(userEmail)).thenReturn(Optional.of(mockUser));
-        when(addressRepository.findById(addressId)).thenReturn(Optional.of(mockAddress));
+        when(userRepository.findByEmail(USER_EMAIL)).thenReturn(Optional.of(user));
+        when(addressRepository.findById(addressId)).thenReturn(Optional.of(address));
 
-        assertThrows(AccessDeniedException.class, () -> checkoutService.processCheckout(userEmail, requestDto));
+        assertThrows(AccessDeniedException.class,
+                () -> checkoutService.processCheckout(USER_EMAIL, requestDto));
 
         // Nenhum efeito colateral deve ocorrer antes da validação de posse
-        verify(productSizeRepository, never()).findById(any());
+        verify(productSizeRepository, never()).findByIdForUpdate(any());
         verify(productSizeRepository, never()).saveAll(any());
         verify(orderRepository, never()).save(any(Order.class));
         verify(orderItemRepository, never()).saveAll(any());

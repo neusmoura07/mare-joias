@@ -39,8 +39,9 @@
 - [x] **Conectar filtros e busca no catálogo (`catalogo.tsx`)**
   - Ligar checkboxes de categoria, filtro de preço e busca do header (`?busca=`) aos query parameters de `GET /api/v1/products`.
   - **Concluído em T09 (`feat/catalogo-filtros-busca-frontend`) — Aprovado pelo QA Reviewer (estático + navegador Portal):** evoluído `getProducts` em `productService.ts` (com retrocompatibilidade), configurado `validateSearch` opcional (`busca?`, `categoria?`) em `catalogo.tsx`, conectados checkboxes de categoria (`categorySlug` único ou paralelo para multi-seleção), filtro interativo de preço, ordenação e busca/links no `site-header.tsx`. Validado com `npm run build`, `tsc --noEmit` (0 erros), `eslint` e Portal.
-- [ ] **Implementar estorno, controle concorrente de estoque e conferência de valor pago**
+- [x] **Implementar estorno, controle concorrente de estoque e conferência de valor pago**
   - Devolver estoque de `ProductSize` quando pagamento falhar/cancelar (`PaymentService`), adicionar lock/controle transacional na baixa de estoque (`CheckoutService`) e validar `transactionAmount` e `currencyId` (`BRL`) do Mercado Pago contra `order.totalAmountCents` no webhook (defesa em profundidade).
+  - **Concluído em T10 (`fix/estoque-concorrencia-estorno-pagamento`) — Aprovado por QA Reviewer e Security Reviewer (AppSec):** `ProductSizeRepository` com `PESSIMISTIC_WRITE`, `CheckoutService` com ordenação determinística por `sizeId` e cache transacional em `Map<UUID, ProductSize>`, `MercadoPagoPaymentDetails`/`MercadoPagoPaymentService` propagando `transactionAmount` e `currencyId`, e `PaymentService` validando `BRL` + valor exato em centavos (incluindo frete), bloqueando `approved` em `CANCELLED` e estornando estoque de forma idempotente. Maven JDK 21: `128/128` testes (`94` unitários/contexto + `34` BDD), `0` falhas. ADR-007 registrado.
 - [ ] **Evitar exposição de entidade JPA no `ProductController.createProduct`**
   - Retornar DTO (`ProductDetailDTO` ou `ProductSummaryDTO`) em vez da entidade `Product` com proxy `LAZY`.
 - [ ] **Habilitar execução da suíte BDD (Cucumber) e testes de segurança real**

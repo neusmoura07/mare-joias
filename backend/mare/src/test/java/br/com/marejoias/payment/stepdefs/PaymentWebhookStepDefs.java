@@ -1,7 +1,13 @@
 package br.com.marejoias.payment.stepdefs;
 
+import br.com.marejoias.catalog.domain.entity.Product;
+import br.com.marejoias.catalog.domain.entity.ProductSize;
+import br.com.marejoias.catalog.repository.ProductRepository;
+import br.com.marejoias.catalog.repository.ProductSizeRepository;
 import br.com.marejoias.checkout.domain.entity.Order;
+import br.com.marejoias.checkout.domain.entity.OrderItem;
 import br.com.marejoias.checkout.domain.entity.OrderStatus;
+import br.com.marejoias.checkout.repository.OrderItemRepository;
 import br.com.marejoias.checkout.repository.OrderRepository;
 import br.com.marejoias.identity.domain.entity.User;
 import br.com.marejoias.identity.domain.enums.Role;
@@ -19,6 +25,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
 import java.util.UUID;
@@ -33,11 +40,22 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 public class PaymentWebhookStepDefs {
 
+    private static final int DEFAULT_TOTAL_CENTS = 10000;
+
     @Autowired
     private MockMvc mockMvc;
 
     @Autowired
     private OrderRepository orderRepository;
+
+    @Autowired
+    private OrderItemRepository orderItemRepository;
+
+    @Autowired
+    private ProductRepository productRepository;
+
+    @Autowired
+    private ProductSizeRepository productSizeRepository;
 
     @Autowired
     private UserRepository userRepository;
@@ -50,7 +68,10 @@ public class PaymentWebhookStepDefs {
 
     private ResultActions resultActions;
     private UUID currentOrderId;
+    private UUID currentSizeId;
     private String currentDataId;
+    private int currentTotalCents = DEFAULT_TOTAL_CENTS;
+    private int currentShippingFeeCents = 0;
 
     @Dado("que existe um pedido com o status {string}")
     public void que_existe_um_pedido_com_o_status(String statusPedido) {
@@ -68,14 +89,54 @@ public class PaymentWebhookStepDefs {
         Order pedido = Order.builder()
                 .user(usuarioFalso)
                 .status(OrderStatus.valueOf(statusPedido))
-                .totalAmountCents(10000)
+                .totalAmountCents(DEFAULT_TOTAL_CENTS)
                 .shippingFeeCents(0)
                 .shippingAddress("Rua Teste")
                 .build();
 
         pedido = orderRepository.save(pedido);
         this.currentOrderId = pedido.getId();
+        this.currentSizeId = null;
+        this.currentTotalCents = DEFAULT_TOTAL_CENTS;
+        this.currentShippingFeeCents = 0;
         this.currentDataId = String.valueOf(System.currentTimeMillis());
+    }
+
+    @Dado("que o pedido inclui {int} unidades do produto {string} no tamanho {string} com {int} unidades em estoque")
+    public void que_o_pedido_inclui_unidades_do_produto_no_tamanho_com_unidades_em_estoque(
+            Integer quantidade, String nomeProduto, String tamanho, Integer estoque) {
+
+        long unique = System.currentTimeMillis();
+
+        Product produto = productRepository.save(Product.builder()
+                .name(nomeProduto)
+                .slug(nomeProduto.toLowerCase(Locale.ROOT).replace(" ", "-") + "-" + unique)
+                .sku("SKU-" + unique)
+                .priceCents(5000)
+                .stockQuantity(estoque)
+                .isActive(true)
+                .build());
+
+        ProductSize tamanhoProduto = productSizeRepository.save(ProductSize.builder()
+                .product(produto)
+                .sizeName(tamanho)
+                .stockQuantity(estoque)
+                .build());
+
+        Order pedido = orderRepository.findById(currentOrderId).orElseThrow();
+
+        orderItemRepository.save(OrderItem.builder()
+                .order(pedido)
+                .product(produto)
+                .size(tamanho)
+                .quantity(quantidade)
+                .productNameSnapshot(produto.getName())
+                .unitPriceCentsSnapshot(produto.getPriceCents())
+                .build());
+
+        this.currentSizeId = tamanhoProduto.getId();
+        this.currentTotalCents = quantidade * produto.getPriceCents();
+        this.currentShippingFeeCents = 0;
     }
 
     @Dado("que não existe nenhum pedido com o ID informado")
@@ -86,22 +147,24 @@ public class PaymentWebhookStepDefs {
 
     @Quando("o gateway enviar um webhook de pagamento com o status {string} para este pedido")
     public void o_gateway_enviar_um_webhook_de_pagamento_com_o_status_para_este_pedido(String statusPagamento) throws Exception {
-        // A API do Mercado Pago é simulada: devolve o pedido atual e o status solicitado pelo cenário
-        when(mercadoPagoPaymentService.getPaymentDetails(anyLong()))
-                .thenAnswer(invocation -> new MercadoPagoPaymentDetails(
-                        String.valueOf(invocation.getArgument(0, Long.class)),
-                        currentOrderId,
-                        statusPagamento));
+        enviarWebhook(statusPagamento, valorPadrao(), "BRL");
+    }
 
-        String requestId = "req-" + UUID.randomUUID();
-        String ts = String.valueOf(System.currentTimeMillis() / 1000);
-        String signature = "ts=" + ts + ",v1=" + calculateSignature(currentDataId, requestId, ts);
+    @Quando("o gateway enviar novamente um webhook de pagamento com o status {string} para este pedido")
+    public void o_gateway_enviar_novamente_um_webhook_de_pagamento_com_o_status_para_este_pedido(String statusPagamento) throws Exception {
+        enviarWebhook(statusPagamento, valorPadrao(), "BRL");
+    }
 
-        resultActions = mockMvc.perform(post("/api/v1/payments/webhook")
-                .header("x-signature", signature)
-                .header("x-request-id", requestId)
-                .contentType(MediaType.APPLICATION_JSON)
-                .content(buildPayload(currentDataId)));
+    @Quando("o gateway enviar um webhook de pagamento com o status {string} e valor {string} para este pedido")
+    public void o_gateway_enviar_um_webhook_de_pagamento_com_o_status_e_valor_para_este_pedido(
+            String statusPagamento, String valor) throws Exception {
+        enviarWebhook(statusPagamento, valor, "BRL");
+    }
+
+    @Quando("o gateway enviar um webhook de pagamento com o status {string} e moeda {string} para este pedido")
+    public void o_gateway_enviar_um_webhook_de_pagamento_com_o_status_e_moeda_para_este_pedido(
+            String statusPagamento, String moeda) throws Exception {
+        enviarWebhook(statusPagamento, valorPadrao(), moeda);
     }
 
     @Quando("o gateway enviar um webhook de pagamento com o status {string} para um pedido inexistente")
@@ -116,6 +179,33 @@ public class PaymentWebhookStepDefs {
                 .header("x-request-id", "req-invalido")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(buildPayload(currentDataId)));
+    }
+
+    private void enviarWebhook(String statusPagamento, String valor, String moeda) throws Exception {
+        // A API do Mercado Pago é simulada: devolve o pedido atual, o status e o valor/moeda do cenário
+        when(mercadoPagoPaymentService.getPaymentDetails(anyLong()))
+                .thenAnswer(invocation -> new MercadoPagoPaymentDetails(
+                        String.valueOf(invocation.getArgument(0, Long.class)),
+                        currentOrderId,
+                        statusPagamento,
+                        valor != null ? new BigDecimal(valor) : null,
+                        moeda));
+
+        String requestId = "req-" + UUID.randomUUID();
+        String ts = String.valueOf(System.currentTimeMillis() / 1000);
+        String signature = "ts=" + ts + ",v1=" + calculateSignature(currentDataId, requestId, ts);
+
+        resultActions = mockMvc.perform(post("/api/v1/payments/webhook")
+                .header("x-signature", signature)
+                .header("x-request-id", requestId)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(buildPayload(currentDataId)));
+    }
+
+    private String valorPadrao() {
+        return BigDecimal.valueOf((long) currentTotalCents + currentShippingFeeCents)
+                .movePointLeft(2)
+                .toPlainString();
     }
 
     @Então("a API de pagamentos deve retornar o status HTTP {int}")
@@ -133,6 +223,16 @@ public class PaymentWebhookStepDefs {
         Order pedidoAtualizado = orderRepository.findById(orderId).orElseThrow();
         // A comparação agora ocorre entre Enums
         assertEquals(OrderStatus.valueOf(statusEsperado), pedidoAtualizado.getStatus());
+    }
+
+    @Então("o estoque do produto {string} no tamanho {string} deve ser de {int} unidades")
+    public void o_estoque_do_produto_no_tamanho_deve_ser_de_unidades(
+            String nomeProduto, String tamanho, Integer estoqueEsperado) {
+        assertNotNull(currentSizeId, "Nenhum ProductSize foi preparado no cenário atual");
+
+        ProductSize productSize = productSizeRepository.findById(currentSizeId).orElseThrow();
+        assertEquals(tamanho, productSize.getSizeName());
+        assertEquals(estoqueEsperado, productSize.getStockQuantity());
     }
 
     @Então("o pagamento do pedido deve ter sido registado na base de dados")
