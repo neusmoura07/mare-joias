@@ -1,7 +1,10 @@
 package br.com.marejoias.infra.stepdefs;
 
 import br.com.marejoias.bdd.HttpResponseContext;
+import br.com.marejoias.identity.domain.entity.User;
+import br.com.marejoias.identity.domain.enums.Role;
 import br.com.marejoias.identity.repository.UserRepository;
+import br.com.marejoias.identity.service.TokenService;
 import br.com.marejoias.infra.ratelimit.RateLimitService;
 import io.cucumber.java.Before;
 import io.cucumber.java.pt.Dado;
@@ -13,6 +16,8 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.core.env.Environment;
 import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.Locale;
 
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -38,7 +43,12 @@ public class SecurityPoliciesStepDefs {
     private UserRepository userRepository;
 
     @Autowired
+    private TokenService tokenService;
+
+    @Autowired
     private Environment environment;
+
+    private String userToken;
 
     @Before
     public void restaurarPoliticasDeRateLimit() {
@@ -103,5 +113,40 @@ public class SecurityPoliciesStepDefs {
     public void oUtilizadorNaoDeveExistirNaBaseDeDados(String email) {
         assertTrue(userRepository.findByEmail(email).isEmpty(),
                 "O utilizador " + email + " não deve ser criado automaticamente fora do perfil dev");
+    }
+
+    @Dado("que não estou autenticado na API")
+    public void queNaoEstouAutenticadoNaApi() {
+        this.userToken = null;
+    }
+
+    @Dado("que estou autenticado na API com o papel {string}")
+    public void queEstouAutenticadoNaApiComOPapel(String papel) {
+        String email = "seguranca-" + papel.toLowerCase(Locale.ROOT) + "-" + System.currentTimeMillis() + "@marejoias.com";
+
+        User utilizador = userRepository.save(User.builder()
+                .name("Utilizador " + papel)
+                .email(email)
+                .passwordHash("$2a$10$abcdefghijklmnopqrstuv")
+                .role(Role.valueOf(papel))
+                .build());
+
+        this.userToken = tokenService.generateToken(utilizador);
+    }
+
+    @Quando("eu enviar uma requisição GET para {string} sem token")
+    public void euEnviarUmaRequisicaoGetParaSemToken(String caminho) throws Exception {
+        httpResponse.setResultActions(mockMvc.perform(get(caminho)));
+    }
+
+    @Quando("eu enviar uma requisição GET para {string} com o token do utilizador")
+    public void euEnviarUmaRequisicaoGetParaComOTokenDoUtilizador(String caminho) throws Exception {
+        httpResponse.setResultActions(mockMvc.perform(get(caminho)
+                .header("Authorization", "Bearer " + userToken)));
+    }
+
+    @Então("a API de segurança deve retornar o status HTTP {int}")
+    public void aApiDeSegurancaDeveRetornarOStatusHttp(int statusEsperado) throws Exception {
+        httpResponse.getResultActions().andExpect(status().is(statusEsperado));
     }
 }
