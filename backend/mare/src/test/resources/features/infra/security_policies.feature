@@ -22,3 +22,18 @@ Funcionalidade: Políticas de Segurança de Rede (CORS e Rate Limit)
   Cenário: Não criar utilizador administrador de desenvolvimento fora do perfil dev
     Dado que a aplicação está em execução com o perfil de testes
     Então o utilizador "admin@marejoias.com" não deve existir na base de dados
+
+  Cenário: Bloquear acesso anónimo a rota protegida
+    Dado que não estou autenticado na API
+    Quando eu enviar uma requisição GET para "/api/v1/orders/my-orders" sem token
+    Então a API de segurança deve retornar o status HTTP 403
+
+  Cenário: Bloquear cliente comum em rota administrativa
+    Dado que estou autenticado na API com o papel "CUSTOMER"
+    Quando eu enviar uma requisição GET para "/api/v1/products/todos" com o token do utilizador
+    Então a API de segurança deve retornar o status HTTP 403
+
+  Cenário: Autorizar administrador em rota administrativa
+    Dado que estou autenticado na API com o papel "ADMIN"
+    Quando eu enviar uma requisição GET para "/api/v1/products/todos" com o token do utilizador
+    Então a API de segurança deve retornar o status HTTP 200
