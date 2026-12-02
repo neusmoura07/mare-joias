@@ -1,5 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
+import { httpGet, httpPatch } from '@/lib/http'
 
 export const Route = createFileRoute('/admin/vendas')({
   component: VendasAdmin,
@@ -29,15 +30,13 @@ function VendasAdmin() {
 
   useEffect(() => {
     const fetchOrders = async () => {
-      const token = localStorage.getItem('mare_token')
       try {
-        const response = await fetch('http://localhost:8080/api/v1/admin/orders', {
-          headers: { 'Authorization': `Bearer ${token}` }
+        const data = await httpGet<Order[]>('/admin/orders', {
+          auth: true,
+          errorMessage: 'Erro ao buscar pedidos.',
         })
-        if (response.ok) {
-          const data = await response.json()
-          setOrders(data)
-        }
+
+        setOrders(data)
       } catch (error) {
         console.error('Erro ao buscar pedidos', error)
       } finally {
@@ -48,27 +47,19 @@ function VendasAdmin() {
   }, [])
 
   const handleStatusChange = async (orderId: string, newStatus: string) => {
-    const token = localStorage.getItem('mare_token')
     try {
-      const response = await fetch(`http://localhost:8080/api/v1/admin/orders/${orderId}/status`, {
-        method: 'PATCH',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify({ status: newStatus })
-      })
+      await httpPatch<void>(
+        `/admin/orders/${orderId}/status`,
+        { status: newStatus },
+        { auth: true, errorMessage: 'Erro ao atualizar status.' }
+      )
 
-      if (response.ok) {
-        setOrders(orders.map(order => 
-          order.id === orderId ? { ...order, status: newStatus } : order
-        ))
-        alert('Status atualizado com sucesso!')
-      } else {
-        alert('Erro ao atualizar status.')
-      }
+      setOrders(orders.map(order =>
+        order.id === orderId ? { ...order, status: newStatus } : order
+      ))
+      alert('Status atualizado com sucesso!')
     } catch (error) {
-      alert('Erro de comunicação.')
+      alert(error instanceof Error ? error.message : 'Erro de comunicação.')
     }
   }
 

@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { httpPatch, httpPost } from '@/lib/http'
 
 interface Size {
   id: string
@@ -16,22 +17,17 @@ export function ProductSizesManager({ productId, initialSizes }: { productId: st
 
   const handleAddSize = async () => {
     if (!newSizeName.trim()) return
-    const token = localStorage.getItem('mare_token')
 
     try {
-      const response = await fetch(`http://localhost:8080/api/v1/products/${productId}/sizes`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-        body: JSON.stringify({ sizeName: newSizeName, stockQuantity: newSizeStock })
-      })
+      await httpPost<void>(
+        `/products/${productId}/sizes`,
+        { sizeName: newSizeName, stockQuantity: newSizeStock },
+        { auth: true, errorMessage: 'Erro ao adicionar tamanho.' }
+      )
 
-      if (response.ok) {
-        window.location.reload()
-      } else {
-        alert('Erro ao adicionar tamanho.')
-      }
+      window.location.reload()
     } catch (error) {
-      alert('Erro de comunicação.')
+      alert(error instanceof Error ? error.message : 'Erro de comunicação.')
     }
   }
 
@@ -39,21 +35,16 @@ export function ProductSizesManager({ productId, initialSizes }: { productId: st
     const newStock = window.prompt('Digite a nova quantidade em estoque:', currentStock.toString())
     if (newStock === null || isNaN(Number(newStock))) return
 
-    const token = localStorage.getItem('mare_token')
     try {
-      const response = await fetch(`http://localhost:8080/api/v1/products/${productId}/sizes/${sizeId}/stock`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json', 'Authorization': `Bearer ${token}` },
-        body: JSON.stringify({ stockQuantity: Number(newStock) })
-      })
+      await httpPatch<void>(
+        `/products/${productId}/sizes/${sizeId}/stock`,
+        { stockQuantity: Number(newStock) },
+        { auth: true, errorMessage: 'Erro ao atualizar estoque.' }
+      )
 
-      if (response.ok) {
-        setSizes(sizes.map(s => s.id === sizeId ? { ...s, stockQuantity: Number(newStock) } : s))
-      } else {
-        alert('Erro ao atualizar estoque.')
-      }
+      setSizes(sizes.map(s => s.id === sizeId ? { ...s, stockQuantity: Number(newStock) } : s))
     } catch (error) {
-      alert('Erro de comunicação.')
+      alert(error instanceof Error ? error.message : 'Erro de comunicação.')
     }
   }
 

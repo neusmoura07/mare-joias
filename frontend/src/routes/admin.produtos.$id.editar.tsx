@@ -3,10 +3,22 @@ import { useEffect, useState } from 'react'
 import { ProductInfoForm } from '../components/admin/ProductInfoForm'
 import { ProductImageUpload } from '../components/admin/ProductImageUpload'
 import { ProductSizesManager } from '../components/admin/ProductSizesManager'
+import { httpGet, httpPut } from '@/lib/http'
+import type { ProductSize } from '@/types/product'
 
 export const Route = createFileRoute('/admin/produtos/$id/editar')({
   component: EditarProdutoAdmin,
 })
+
+interface ProdutoAdminDetalhe {
+  categoryId: string
+  name: string
+  description: string | null
+  material: string | null
+  priceCents: number
+  imageUrl: string | null
+  sizes: ProductSize[] | null
+}
 
 function EditarProdutoAdmin() {
   const { id } = Route.useParams()
@@ -14,7 +26,7 @@ function EditarProdutoAdmin() {
 
   const [loading, setLoading] = useState(true)
   const [status, setStatus] = useState('')
-  const [initialSizes, setInitialSizes] = useState([])
+  const [initialSizes, setInitialSizes] = useState<ProductSize[]>([])
   const [formData, setFormData] = useState({
     categoryId: '11111111-1111-1111-1111-111111111111', 
     name: '',
@@ -27,25 +39,23 @@ function EditarProdutoAdmin() {
   // 1. Carregar Dados da Joia
   useEffect(() => {
     const fetchProduto = async () => {
-      const token = localStorage.getItem('mare_token')
       try {
-        const response = await fetch(`http://localhost:8080/api/v1/products/id/${id}`, {
-          headers: { 'Authorization': `Bearer ${token}` }
+        const data = await httpGet<ProdutoAdminDetalhe>(`/products/id/${id}`, {
+          auth: true,
+          errorMessage: 'Erro ao carregar os dados da joia.',
         })
-        if (response.ok) {
-          const data = await response.json()
-          setFormData({
-            categoryId: data.categoryId, 
-            name: data.name,
-            description: data.description || '',
-            material: data.material || '',
-            priceCents: data.priceCents,
-            imageUrl: data.imageUrl || '',
-          })
-          setInitialSizes(data.sizes || [])
-        }
+
+        setFormData({
+          categoryId: data.categoryId,
+          name: data.name,
+          description: data.description ?? '',
+          material: data.material ?? '',
+          priceCents: data.priceCents,
+          imageUrl: data.imageUrl ?? '',
+        })
+        setInitialSizes(data.sizes ?? [])
       } catch (error) {
-        setStatus('Erro de conexão.')
+        setStatus(error instanceof Error ? error.message : 'Erro de conexão.')
       } finally {
         setLoading(false)
       }
@@ -65,27 +75,17 @@ function EditarProdutoAdmin() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setStatus('A guardar alterações...')
-    const token = localStorage.getItem('mare_token')
 
     try {
-      const response = await fetch(`http://localhost:8080/api/v1/products/${id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify(formData)
+      await httpPut<void>(`/products/${id}`, formData, {
+        auth: true,
+        errorMessage: 'Falha ao atualizar a joia.',
       })
 
-      if (response.ok) {
-        alert('Joia atualizada com sucesso!')
-        navigate({ to: '/admin/produtos' }) 
-      } else {
-        const errorData = await response.json()
-        setStatus(`Erro: ${errorData.message || 'Falha ao atualizar'}`)
-      }
+      alert('Joia atualizada com sucesso!')
+      navigate({ to: '/admin/produtos' })
     } catch (error) {
-      setStatus('Erro no servidor.')
+      setStatus(`Erro: ${error instanceof Error ? error.message : 'Falha ao atualizar'}`)
     }
   }
 

@@ -1,6 +1,7 @@
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { ProductTable, Product } from '../components/admin/ProductTable'
+import { httpGet, httpPatch } from '@/lib/http'
 
 export const Route = createFileRoute('/admin/produtos/')({
   component: ListaProdutosAdmin,
@@ -13,16 +14,12 @@ function ListaProdutosAdmin() {
   useEffect(() => {
     const fetchProdutos = async () => {
       try {
-        const token = localStorage.getItem('mare_token')
-        const response = await fetch('http://localhost:8080/api/v1/products/todos', {
-          headers: {
-            'Authorization': `Bearer ${token}`
-          }
+        const data = await httpGet<Product[] | { content?: Product[] }>('/products/todos', {
+          auth: true,
+          errorMessage: 'Erro ao buscar produtos.',
         })
-        if (response.ok) {
-          const data = await response.json()
-          setProdutos(data.content || data)
-        }
+
+        setProdutos(Array.isArray(data) ? data : data.content ?? [])
       } catch (error) {
         console.error('Erro ao buscar produtos:', error)
       } finally {
@@ -35,40 +32,29 @@ function ListaProdutosAdmin() {
 
   const handleDeactivate = async (productId: string) => {
     if (!window.confirm('Tem a certeza que deseja inativar esta joia? Ela deixará de aparecer na loja.')) return
-    const token = localStorage.getItem('mare_token')
-    
+
     try {
-      const response = await fetch(`http://localhost:8080/api/v1/products/${productId}/deactivate`, {
-        method: 'PATCH',
-        headers: { 'Authorization': `Bearer ${token}` }
+      await httpPatch<void>(`/products/${productId}/deactivate`, undefined, {
+        auth: true,
+        errorMessage: 'Erro ao inativar a joia.',
       })
 
-      if (response.ok) {
-        setProdutos(produtos.map(p => p.id === productId ? { ...p, isActive: false } : p))
-      } else {
-        alert('Erro ao inativar a joia.')
-      }
+      setProdutos(produtos.map(p => p.id === productId ? { ...p, isActive: false } : p))
     } catch (error) {
-      alert('Erro de comunicação com o servidor.')
+      alert(error instanceof Error ? error.message : 'Erro de comunicação com o servidor.')
     }
   }
 
   const handleActivate = async (productId: string) => {
-    const token = localStorage.getItem('mare_token')
-    
     try {
-      const response = await fetch(`http://localhost:8080/api/v1/products/${productId}/activate`, {
-        method: 'PATCH',
-        headers: { 'Authorization': `Bearer ${token}` }
+      await httpPatch<void>(`/products/${productId}/activate`, undefined, {
+        auth: true,
+        errorMessage: 'Erro ao ativar a joia.',
       })
 
-      if (response.ok) {
-        setProdutos(produtos.map(p => p.id === productId ? { ...p, isActive: true } : p))
-      } else {
-        alert('Erro ao ativar a joia.')
-      }
+      setProdutos(produtos.map(p => p.id === productId ? { ...p, isActive: true } : p))
     } catch (error) {
-      alert('Erro de comunicação com o servidor.')
+      alert(error instanceof Error ? error.message : 'Erro de comunicação com o servidor.')
     }
   }
 
