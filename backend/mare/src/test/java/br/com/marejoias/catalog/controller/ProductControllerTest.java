@@ -1,6 +1,7 @@
 package br.com.marejoias.catalog.controller;
 
 import br.com.marejoias.catalog.controller.dto.ProductDetailDTO;
+import br.com.marejoias.catalog.domain.entity.Category;
 import br.com.marejoias.catalog.domain.entity.Product;
 import br.com.marejoias.catalog.service.ProductService;
 import br.com.marejoias.identity.repository.UserRepository;
@@ -118,10 +119,28 @@ class ProductControllerTest {
     }
 
     @Test
-    @DisplayName("Deve permitir que um ADMIN crie um novo produto")
+    @DisplayName("Deve permitir que um ADMIN crie um produto retornando ProductSummaryDTO com 201 Created")
     @WithMockUser(roles = "ADMIN")
-    void shouldAllowAdminToCreateProduct() throws Exception {
-        Product produtoCriado = Product.builder().id(UUID.randomUUID()).name("Anel Novo").isActive(true).build();
+    void shouldAllowAdminToCreateProductReturningSummaryDto() throws Exception {
+        UUID productId = UUID.randomUUID();
+        Category category = Category.builder()
+                .id(UUID.randomUUID())
+                .name("Anéis")
+                .slug("aneis")
+                .build();
+        Product produtoCriado = Product.builder()
+                .id(productId)
+                .sku("SKU-1")
+                .name("Anel Novo")
+                .slug("anel-novo")
+                .description("Anel de ouro")
+                .material("Ouro")
+                .priceCents(10000)
+                .imageUrl("anel.png")
+                .stockQuantity(5)
+                .isActive(true)
+                .category(category)
+                .build();
         when(productService.createProduct(any())).thenReturn(produtoCriado);
 
         String body = """
@@ -133,13 +152,27 @@ class ProductControllerTest {
                   "priceCents": 10000,
                   "stockQuantity": 5
                 }
-                """.formatted(UUID.randomUUID());
+                """.formatted(category.getId());
 
         mockMvc.perform(post("/api/v1/products")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(body))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.name").value("Anel Novo"));
+                .andExpect(jsonPath("$.id").value(productId.toString()))
+                .andExpect(jsonPath("$.sku").value("SKU-1"))
+                .andExpect(jsonPath("$.name").value("Anel Novo"))
+                .andExpect(jsonPath("$.slug").value("anel-novo"))
+                .andExpect(jsonPath("$.description").value("Anel de ouro"))
+                .andExpect(jsonPath("$.material").value("Ouro"))
+                .andExpect(jsonPath("$.priceCents").value(10000))
+                .andExpect(jsonPath("$.imageUrl").value("anel.png"))
+                .andExpect(jsonPath("$.stockQuantity").value(5))
+                .andExpect(jsonPath("$.isActive").value(true))
+                .andExpect(jsonPath("$.categoryName").value("Anéis"))
+                .andExpect(jsonPath("$.categorySlug").value("aneis"))
+                // O contrato não pode vazar a entidade JPA Category como objeto aninhado
+                .andExpect(jsonPath("$.category").doesNotExist())
+                .andExpect(jsonPath("$.sizes").doesNotExist());
     }
 
     @Test

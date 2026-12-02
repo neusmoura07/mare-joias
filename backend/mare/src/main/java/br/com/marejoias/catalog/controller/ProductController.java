@@ -6,7 +6,6 @@ import br.com.marejoias.catalog.controller.dto.ProductSizeCreateDTO;
 import br.com.marejoias.catalog.controller.dto.ProductSummaryDTO;
 import br.com.marejoias.catalog.controller.dto.ProductUpdateDTO;
 import br.com.marejoias.catalog.controller.dto.StockUpdateDTO;
-import br.com.marejoias.catalog.domain.entity.Product;
 import br.com.marejoias.catalog.service.ProductService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -36,7 +35,7 @@ public class ProductController {
             @PageableDefault(size = 10) Pageable pageable) {
 
         // O Service já resolve se os filtros vieram preenchidos ou não
-        Page<Product> productsPage = productService.getProducts(name, categorySlug, pageable);
+        var productsPage = productService.getProducts(name, categorySlug, pageable);
 
         // Convertendo a página de Entidades para a página de DTOs
         Page<ProductSummaryDTO> response = productsPage.map(ProductSummaryDTO::from);
@@ -51,9 +50,9 @@ public class ProductController {
 
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Product> createProduct(@RequestBody @Valid ProductCreateDTO dto) {
-        Product product = productService.createProduct(dto);
-        return ResponseEntity.status(HttpStatus.CREATED).body(product);
+    public ResponseEntity<ProductSummaryDTO> createProduct(@RequestBody @Valid ProductCreateDTO dto) {
+        var product = productService.createProduct(dto);
+        return ResponseEntity.status(HttpStatus.CREATED).body(ProductSummaryDTO.from(product));
     }
 
     @PutMapping("/{id}")
@@ -83,7 +82,7 @@ public class ProductController {
     public ResponseEntity<Page<ProductSummaryDTO>> getAllProductsForAdmin(
             @PageableDefault(size = 50) Pageable pageable) {
         // Vai precisar criar este método no seu ProductService
-        Page<Product> productsPage = productService.getAllProductsAdmin(pageable);
+        var productsPage = productService.getAllProductsAdmin(pageable);
         return ResponseEntity.ok(productsPage.map(ProductSummaryDTO::from));
     }
 
