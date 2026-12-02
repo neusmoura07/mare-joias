@@ -21,3 +21,11 @@ Funcionalidade: Gestão de Catálogo e Montra de Produtos
     Quando tentar enviar uma requisição POST para criar um novo produto no catálogo
     Então o sistema deve recusar a operação
     E retornar o status HTTP 403 Forbidden
+
+  Cenário: Administrador cria um produto e recebe o contrato ProductSummaryDTO
+    Dado que estou autenticado na API como administrador do catálogo
+    E existe uma categoria cadastrada com nome "Anéis" e slug "aneis-t11"
+    Quando eu criar um produto via POST com nome "Anel T11", slug "anel-t11" e sku "SKU-T11"
+    Então o sistema deve retornar o status HTTP 201 Created
+    E a resposta do produto criado deve conter os campos resumidos
+    E a resposta do produto criado não deve expor o objeto "category" aninhado
