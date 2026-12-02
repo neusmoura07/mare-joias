@@ -3,6 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { ShieldCheck, LoaderCircle, LockKeyhole, ExternalLink } from "lucide-react";
 import { useCart } from "@/contexts/cart-context";
 import { formatCurrency } from "@/lib/format";
+import { getAuthSession } from "@/lib/auth";
 import { createCustomerAddress, createCheckoutSession } from "@/services/api"; 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -29,6 +30,7 @@ function CheckoutPage() {
   const { items, subtotal, clearCart } = useCart();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [needsLogin, setNeedsLogin] = useState(false);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -36,14 +38,18 @@ function CheckoutPage() {
 
     setLoading(true);
     setError(null);
+    setNeedsLogin(false);
 
-    const token = localStorage.getItem("mare_token");
+    const session = getAuthSession();
 
-    if (!token) {
+    if (!session) {
+      setNeedsLogin(true);
       setError("Sua sessão expirou ou você não está logado. Faça login para continuar.");
       setLoading(false);
       return;
     }
+
+    const token = session.token;
 
     const form = new FormData(event.currentTarget);
 
@@ -75,8 +81,8 @@ function CheckoutPage() {
 
       // 3. Redireciona o cliente para o Checkout Pro do Mercado Pago
       window.location.href = paymentUrl;
-    } catch (err: any) {
-      setError(err.message || "Ocorreu um erro inesperado ao processar seu pedido.");
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Ocorreu um erro inesperado ao processar seu pedido.");
       setLoading(false); // Só desativa o loading se der erro (evita clique duplo durante o redirect)
     }
   };
@@ -107,7 +113,16 @@ function CheckoutPage() {
 
           {error && (
             <div className="mb-6 rounded-md border border-red-200 bg-red-50 p-4 font-medium text-red-600">
-              {error}
+              <p>{error}</p>
+              {needsLogin && (
+                <Link
+                  to="/login"
+                  search={{ redirect: "/checkout" }}
+                  className="mt-2 inline-block font-semibold underline underline-offset-4"
+                >
+                  Fazer login
+                </Link>
+              )}
             </div>
           )}
 
