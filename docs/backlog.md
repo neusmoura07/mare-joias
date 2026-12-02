@@ -36,8 +36,9 @@
 - [x] **Centralizar cliente HTTP e variáveis de ambiente no Frontend**
   - Extrair URLs `http://localhost:8080/api/v1` hardcoded para `VITE_API_URL` e cliente HTTP compartilhado com tratamento de `401`/`403`.
   - **Concluído em T08 (`refactor/frontend-http-client-env`) — Aprovado pelo QA Reviewer:** criados `src/lib/http.ts` (`API_BASE_URL` via `VITE_API_URL`, `ApiHttpError`, suporte a JSON/`FormData`, limpeza de token em `401` autenticado e preservação em `403`), `src/vite-env.d.ts` e `.env.example`; migrados `services/api.ts`, `services/productService.ts`, `components/admin/*` e `routes/admin.*`. Validado com `npm run build`, `tsc --noEmit` (0 erros) e `eslint` (0 erros/warnings).
-- [ ] **Conectar filtros e busca no catálogo (`catalogo.tsx`)**
+- [x] **Conectar filtros e busca no catálogo (`catalogo.tsx`)**
   - Ligar checkboxes de categoria, filtro de preço e busca do header (`?busca=`) aos query parameters de `GET /api/v1/products`.
+  - **Concluído em T09 (`feat/catalogo-filtros-busca-frontend`) — Aprovado pelo QA Reviewer (estático + navegador Portal):** evoluído `getProducts` em `productService.ts` (com retrocompatibilidade), configurado `validateSearch` opcional (`busca?`, `categoria?`) em `catalogo.tsx`, conectados checkboxes de categoria (`categorySlug` único ou paralelo para multi-seleção), filtro interativo de preço, ordenação e busca/links no `site-header.tsx`. Validado com `npm run build`, `tsc --noEmit` (0 erros), `eslint` e Portal.
 - [ ] **Implementar estorno, controle concorrente de estoque e conferência de valor pago**
   - Devolver estoque de `ProductSize` quando pagamento falhar/cancelar (`PaymentService`), adicionar lock/controle transacional na baixa de estoque (`CheckoutService`) e validar `transactionAmount` e `currencyId` (`BRL`) do Mercado Pago contra `order.totalAmountCents` no webhook (defesa em profundidade).
 - [ ] **Evitar exposição de entidade JPA no `ProductController.createProduct`**
