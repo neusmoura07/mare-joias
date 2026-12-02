@@ -32,9 +32,10 @@
 
 - [x] **Implementar autenticação e conta de usuário no Frontend**
   - Criar rotas de Login, Cadastro e Minha Conta (conectando o ícone de conta no `site-header.tsx`), além do dashboard index `/admin` (`admin.index.tsx`) e validação real de expiração/role no acesso administrativo.
-  - **Concluído em T07 (`feat/auth-minha-conta-frontend`) — Aprovado pelo QA Reviewer (estático + navegador Portal) e Security Reviewer (AppSec):** criados `auth.ts`, `login.tsx`, `cadastro.tsx`, `minha-conta.tsx` e `admin.index.tsx`; atualizados `api.ts`, `site-header.tsx`, `admin.tsx` (guarda com validação real via `GET /api/v1/admin/orders` tratando `401`/`403` sem renderizar `<Outlet />` antes da checagem), `checkout.tsx` e `routeTree.gen.ts`. ADR-006 registrado.
-- [ ] **Centralizar cliente HTTP e variáveis de ambiente no Frontend**
+  - **Concluído em T07 (`feat/auth-minha-conta-frontend`) — Aprovado pelo QA Reviewer (estático + navegador Portal) e Security Reviewer (AppSec):** criados `auth.ts`, `login.tsx`, `cadastro.tsx`, `minha-conta.tsx` e `admin.index.tsx`; atualizados `api.ts`, `site-header.tsx`, `admin.tsx` (guarda com validação real via `GET /api/v1/admin/orders` tratando `401`/`403` sem renderizar `<Outlet />` antes da checagem), `checkout.tsx` e `routeTree.gen.ts`. (ADR-006 registrado.
+- [x] **Centralizar cliente HTTP e variáveis de ambiente no Frontend**
   - Extrair URLs `http://localhost:8080/api/v1` hardcoded para `VITE_API_URL` e cliente HTTP compartilhado com tratamento de `401`/`403`.
+  - **Concluído em T08 (`refactor/frontend-http-client-env`) — Aprovado pelo QA Reviewer:** criados `src/lib/http.ts` (`API_BASE_URL` via `VITE_API_URL`, `ApiHttpError`, suporte a JSON/`FormData`, limpeza de token em `401` autenticado e preservação em `403`), `src/vite-env.d.ts` e `.env.example`; migrados `services/api.ts`, `services/productService.ts`, `components/admin/*` e `routes/admin.*`. Validado com `npm run build`, `tsc --noEmit` (0 erros) e `eslint` (0 erros/warnings).
 - [ ] **Conectar filtros e busca no catálogo (`catalogo.tsx`)**
   - Ligar checkboxes de categoria, filtro de preço e busca do header (`?busca=`) aos query parameters de `GET /api/v1/products`.
 - [ ] **Implementar estorno, controle concorrente de estoque e conferência de valor pago**

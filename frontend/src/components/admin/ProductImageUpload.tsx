@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ApiHttpError, httpRequest } from '@/lib/http'
 
 export function ProductImageUpload({ productId, currentImageUrl }: { productId: string, currentImageUrl: string }) {
   const [imageFile, setImageFile] = useState<File | null>(null)
@@ -9,26 +10,28 @@ export function ProductImageUpload({ productId, currentImageUrl }: { productId: 
     if (!imageFile) return
     setUploadingImage(true)
     setStatus('A enviar imagem para a nuvem...')
-    const token = localStorage.getItem('mare_token')
 
     const formUpload = new FormData()
     formUpload.append('file', imageFile)
 
     try {
-      const response = await fetch(`http://localhost:8080/api/v1/products/${productId}/image`, {
+      await httpRequest<void>(`/products/${productId}/image`, {
         method: 'POST',
-        headers: { 'Authorization': `Bearer ${token}` },
-        body: formUpload
+        auth: true,
+        body: formUpload,
+        errorMessage: 'Erro ao fazer upload da imagem.',
       })
 
-      if (response.ok) {
-        alert('Imagem atualizada com sucesso!')
-        window.location.reload()
-      } else {
-        setStatus('Erro ao fazer upload da imagem.')
-      }
+      alert('Imagem atualizada com sucesso!')
+      window.location.reload()
     } catch (error) {
-      setStatus('Erro de comunicação ao enviar imagem.')
+      if (error instanceof ApiHttpError && error.status === 401) {
+        setStatus('Sua sessão expirou. Faça login novamente para enviar imagens.')
+      } else if (error instanceof ApiHttpError && error.status === 403) {
+        setStatus('Acesso restrito: apenas administradores podem enviar imagens.')
+      } else {
+        setStatus(error instanceof Error ? error.message : 'Erro de comunicação ao enviar imagem.')
+      }
     } finally {
       setUploadingImage(false)
     }

@@ -1,19 +1,6 @@
+import { ApiHttpError, httpGet, httpPost } from "../lib/http";
 
-
-const API_BASE_URL = "http://localhost:8080/api/v1";
-
-/**
- * Erro HTTP tipado com o status da resposta, permitindo decisões de fluxo (401/403/400).
- */
-export class ApiHttpError extends Error {
-  readonly status: number;
-
-  constructor(message: string, status: number) {
-    super(message);
-    this.name = "ApiHttpError";
-    this.status = status;
-  }
-}
+export { ApiHttpError };
 
 export interface AddressCreatePayload {
   zipCode: string;
@@ -33,59 +20,6 @@ export interface CheckoutResponseData {
   paymentUrl: string;
 }
 
-export async function createCustomerAddress(
-  payload: AddressCreatePayload,
-  token: string
-): Promise<string> {
-  const response = await fetch(`${API_BASE_URL}/customers/me/addresses`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify(payload),
-  });
-
-  if (!response.ok) {
-    throw new Error("Erro ao salvar o endereço de entrega.");
-  }
-
-  const data = await response.json();
-  // Suporta tanto { addressId: "..." } quanto { id: "..." }
-  const createdId = data.addressId || data.id;
-
-  if (!createdId) {
-    throw new Error("ID do endereço não retornado pelo servidor.");
-  }
-
-  return createdId;
-}
-
-export async function createCheckoutSession(
-  payload: CheckoutRequestPayload,
-  token: string
-): Promise<CheckoutResponseData> {
-  const response = await fetch(`${API_BASE_URL}/checkout`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${token}`,
-    },
-    body: JSON.stringify(payload),
-  });
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => null);
-    throw new Error(errorData?.message || "Erro ao iniciar o pagamento com o Mercado Pago.");
-  }
-
-  return response.json();
-}
-
-// ---------------------------------------------------------------------------
-// Autenticação (identity)
-// ---------------------------------------------------------------------------
-
 export interface LoginPayload {
   email: string;
   password: string;
@@ -102,10 +36,6 @@ export interface RegisterPayload {
   password: string;
   cpf: string;
 }
-
-// ---------------------------------------------------------------------------
-// Pedidos (checkout) e catálogo administrativo
-// ---------------------------------------------------------------------------
 
 export interface OrderItemDto {
   id: string;
@@ -151,125 +81,92 @@ export interface PageDto<T> {
   size: number;
 }
 
-const readErrorMessage = async (response: Response, fallback: string): Promise<string> => {
-  const data: unknown = await response.json().catch(() => null);
-
-  if (typeof data === "object" && data !== null) {
-    const message = (data as Record<string, unknown>)["message"];
-
-    if (typeof message === "string" && message.trim().length > 0) {
-      return message;
+export async function createCustomerAddress(
+  payload: AddressCreatePayload,
+  token: string
+): Promise<string> {
+  const data = await httpPost<{ addressId?: string; id?: string }>(
+    "/customers/me/addresses",
+    payload,
+    {
+      auth: true,
+      token,
+      errorMessage: "Erro ao salvar o endereço de entrega.",
     }
+  );
+
+  // Suporta tanto { addressId: "..." } quanto { id: "..." }
+  const createdId = data?.addressId || data?.id;
+
+  if (!createdId) {
+    throw new Error("ID do endereço não retornado pelo servidor.");
   }
 
-  return fallback;
-};
+  return createdId;
+}
 
-const authHeaders = (token: string): HeadersInit => ({
-  Authorization: `Bearer ${token}`,
-});
+export async function createCheckoutSession(
+  payload: CheckoutRequestPayload,
+  token: string
+): Promise<CheckoutResponseData> {
+  return httpPost<CheckoutResponseData>("/checkout", payload, {
+    auth: true,
+    token,
+    errorMessage: "Erro ao iniciar o pagamento com o Mercado Pago.",
+  });
+}
 
 export async function loginUser(payload: LoginPayload): Promise<LoginResponseData> {
-  const response = await fetch(`${API_BASE_URL}/auth/login`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
+  const data = await httpPost<{ token?: string }>("/auth/login", payload, {
+    errorMessage: "E-mail ou senha inválidos.",
   });
 
-  if (!response.ok) {
-    throw new ApiHttpError(
-      await readErrorMessage(response, "E-mail ou senha inválidos."),
-      response.status
-    );
-  }
-
-  const data: unknown = await response.json();
-  const token =
-    typeof data === "object" && data !== null
-      ? (data as Record<string, unknown>)["token"]
-      : undefined;
+  const token = data?.token;
 
   if (typeof token !== "string" || token.trim().length === 0) {
-    throw new ApiHttpError("Resposta de autenticação inválida.", response.status);
+    throw new ApiHttpError("Resposta de autenticação inválida.", 200);
   }
 
   return { token };
 }
 
 export async function registerUser(payload: RegisterPayload): Promise<void> {
-  const response = await fetch(`${API_BASE_URL}/auth/register`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
+  await httpPost<void>("/auth/register", payload, {
+    errorMessage: "Não foi possível concluir o cadastro.",
   });
-
-  if (!response.ok) {
-    throw new ApiHttpError(
-      await readErrorMessage(response, "Não foi possível concluir o cadastro."),
-      response.status
-    );
-  }
 }
 
 export async function getMyOrders(token: string): Promise<OrderDto[]> {
-  const response = await fetch(`${API_BASE_URL}/orders/my-orders`, {
-    headers: authHeaders(token),
+  const data = await httpGet<OrderDto[]>("/orders/my-orders", {
+    auth: true,
+    token,
+    errorMessage: "Não foi possível carregar seus pedidos.",
   });
 
-  if (!response.ok) {
-    throw new ApiHttpError(
-      await readErrorMessage(response, "Não foi possível carregar seus pedidos."),
-      response.status
-    );
-  }
-
-  const data: unknown = await response.json();
-
-  return Array.isArray(data) ? (data as OrderDto[]) : [];
+  return Array.isArray(data) ? data : [];
 }
 
 export async function getAdminOrders(token: string): Promise<OrderDto[]> {
-  const response = await fetch(`${API_BASE_URL}/admin/orders`, {
-    headers: authHeaders(token),
+  const data = await httpGet<OrderDto[]>("/admin/orders", {
+    auth: true,
+    token,
+    errorMessage: "Não foi possível carregar os pedidos.",
   });
 
-  if (!response.ok) {
-    throw new ApiHttpError(
-      await readErrorMessage(response, "Não foi possível carregar os pedidos."),
-      response.status
-    );
-  }
-
-  const data: unknown = await response.json();
-
-  return Array.isArray(data) ? (data as OrderDto[]) : [];
+  return Array.isArray(data) ? data : [];
 }
 
 export async function getAdminProducts(token: string): Promise<ProductSummaryDto[]> {
-  const response = await fetch(`${API_BASE_URL}/products/todos?size=50`, {
-    headers: authHeaders(token),
-  });
+  const data = await httpGet<PageDto<ProductSummaryDto> | ProductSummaryDto[]>(
+    "/products/todos?size=50",
+    {
+      auth: true,
+      token,
+      errorMessage: "Não foi possível carregar o catálogo.",
+    }
+  );
 
-  if (!response.ok) {
-    throw new ApiHttpError(
-      await readErrorMessage(response, "Não foi possível carregar o catálogo."),
-      response.status
-    );
-  }
+  if (Array.isArray(data)) return data;
 
-  const data: unknown = await response.json();
-
-  if (Array.isArray(data)) return data as ProductSummaryDto[];
-
-  if (typeof data === "object" && data !== null) {
-    const content = (data as Record<string, unknown>)["content"];
-
-    if (Array.isArray(content)) return content as ProductSummaryDto[];
-  }
-
-  return [];
+  return data?.content ?? [];
 }

@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
+import { httpPost } from '@/lib/http'
 
 export const Route = createFileRoute('/admin/produtos/novo')({
   component: NovoProdutoAdmin,
@@ -34,35 +35,22 @@ function NovoProdutoAdmin() {
     e.preventDefault()
     setStatus('A criar joia...')
 
-    const token = localStorage.getItem('mare_token')
-
     try {
-      const response = await fetch('http://localhost:8080/api/v1/products', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${token}`
-        },
-        body: JSON.stringify(formData)
+      // Captura o produto recém-criado devolvido pelo Spring Boot
+      const produtoCriado = await httpPost<{ id: string }>('/products', formData, {
+        auth: true,
+        errorMessage: 'Falha ao guardar a joia.',
       })
 
-      if (response.ok) {
-        // Captura o produto recém-criado devolvido pelo Spring Boot
-        const produtoCriado = await response.json()
-        
-        alert('Joia criada! A redirecionar para adicionar imagem e tamanhos...')
-        
-        // Redireciona automaticamente para a tela de edição usando o novo ID
-        navigate({ 
-          to: '/admin/produtos/$id/editar', 
-          params: { id: produtoCriado.id } 
-        })
-      } else {
-        const errorData = await response.json()
-        setStatus(`Erro: ${errorData.message || 'Falha ao guardar'}`)
-      }
+      alert('Joia criada! A redirecionar para adicionar imagem e tamanhos...')
+
+      // Redireciona automaticamente para a tela de edição usando o novo ID
+      navigate({
+        to: '/admin/produtos/$id/editar',
+        params: { id: produtoCriado.id },
+      })
     } catch (error) {
-      setStatus('Erro de ligação ao servidor.')
+      setStatus(`Erro: ${error instanceof Error ? error.message : 'Erro de ligação ao servidor.'}`)
     }
   }
 
