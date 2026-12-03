@@ -12,7 +12,7 @@ import {
 
 import { clearStoredToken, getAuthSession } from "@/lib/auth";
 import { formatCurrency } from "@/lib/format";
-import { Spinner } from "@/components/ui/spinner";
+import { Spinner, LoadingOverlay } from "@/components/ui/spinner";
 import {
   ApiHttpError,
   getAdminOrders,
@@ -197,6 +197,7 @@ function AdminDashboard() {
           </section>
         </>
       )}
+      <LoadingOverlay show={loading} />
     </div>
   );
 }

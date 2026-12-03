@@ -45,3 +45,28 @@ export function Spinner({
     </span>
   );
 }
+
+export type LoadingOverlayProps = {
+  /** Exibe o overlay em tela cheia quando `true`. Padrão: `false`. */
+  show?: boolean;
+  /** Texto acessível anunciado pelo spinner. Padrão: `Carregando...`. */
+  label?: string;
+};
+
+/**
+ * Overlay de carregamento em tela cheia: fundo escuro semitransparente e
+ * apenas o spinner azul da marca centralizado.
+ */
+export function LoadingOverlay({ show = false, label = "Carregando..." }: LoadingOverlayProps) {
+  if (!show) return null;
+
+  return (
+    <div
+      data-testid="loading-overlay"
+      aria-busy="true"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50"
+    >
+      <Spinner size="lg" label={label} />
+    </div>
+  );
+}

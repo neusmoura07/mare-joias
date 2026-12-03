@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Spinner } from "@/components/ui/spinner";
+import { Spinner, LoadingOverlay } from "@/components/ui/spinner";
 import { sanitizeRedirectPath, setStoredToken } from "@/lib/auth";
 import { ApiHttpError, loginUser } from "@/services/api";
 
@@ -191,6 +191,7 @@ function LoginPage() {
           </DialogContent>
         </Dialog>
       </div>
+      <LoadingOverlay show={loading} />
     </main>
   );
 }

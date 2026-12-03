@@ -8,7 +8,7 @@ import { createCustomerAddress, createCheckoutSession } from "@/services/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Spinner } from "@/components/ui/spinner";
+import { Spinner, LoadingOverlay } from "@/components/ui/spinner";
 
 export const Route = createFileRoute("/checkout")({
   head: () => ({
@@ -213,6 +213,7 @@ function CheckoutPage() {
           </div>
         </aside>
       </form>
+      <LoadingOverlay show={loading} />
     </main>
   );
 }

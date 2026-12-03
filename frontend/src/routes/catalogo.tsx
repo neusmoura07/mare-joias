@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { formatCurrency } from "@/lib/format";
 import { ApiHttpError } from "@/lib/http";
-import { Spinner } from "@/components/ui/spinner";
+import { Spinner, LoadingOverlay } from "@/components/ui/spinner";
 
 const CATEGORIES = [
   { label: "Anéis", slug: "aneis" },
@@ -236,6 +236,7 @@ function CatalogPage() {
       <div className="flex h-screen flex-col items-center justify-center gap-4 font-serif text-2xl text-gold">
         <Spinner size="lg" />
         <p>A carregar a coleção MARÉ...</p>
+        <LoadingOverlay show />
       </div>
     );
   }
@@ -374,6 +375,7 @@ function CatalogPage() {
           </div>
         </div>
       </section>
+      <LoadingOverlay show={isLoading} />
     </main>
   );
 }

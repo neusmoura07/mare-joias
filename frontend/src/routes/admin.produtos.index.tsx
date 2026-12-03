@@ -2,6 +2,7 @@ import { createFileRoute, Link } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { ProductTable, Product } from '../components/admin/ProductTable'
 import { httpGet, httpPatch } from '@/lib/http'
+import { LoadingOverlay } from '@/components/ui/spinner'
 
 export const Route = createFileRoute('/admin/produtos/')({
   component: ListaProdutosAdmin,
@@ -77,6 +78,7 @@ function ListaProdutosAdmin() {
         onActivate={handleActivate} 
         onDeactivate={handleDeactivate} 
       />
+      <LoadingOverlay show={loading} />
     </div>
   )
 }

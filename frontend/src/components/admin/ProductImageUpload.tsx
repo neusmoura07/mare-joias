@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { ApiHttpError, httpRequest } from '@/lib/http'
+import { LoadingOverlay } from '@/components/ui/spinner'
 
 export function ProductImageUpload({ productId, currentImageUrl }: { productId: string, currentImageUrl: string }) {
   const [imageFile, setImageFile] = useState<File | null>(null)
@@ -66,6 +67,7 @@ export function ProductImageUpload({ productId, currentImageUrl }: { productId: 
           {status && <p className="mt-2 text-sm text-red-500">{status}</p>}
         </div>
       </div>
+      <LoadingOverlay show={uploadingImage} />
     </div>
   )
 }

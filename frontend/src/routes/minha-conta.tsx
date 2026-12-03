@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 
 import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
+import { Spinner, LoadingOverlay } from "@/components/ui/spinner";
 import { clearStoredToken, getAuthSession } from "@/lib/auth";
 import { formatCurrency } from "@/lib/format";
 import { ApiHttpError, getMyOrders, type OrderDto } from "@/services/api";
@@ -211,6 +211,7 @@ function MinhaContaPage() {
           ))}
         </div>
       </section>
+      <LoadingOverlay show={loading} />
     </main>
   );
 }

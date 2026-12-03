@@ -4,7 +4,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Spinner } from "@/components/ui/spinner";
+import { Spinner, LoadingOverlay } from "@/components/ui/spinner";
 import { ApiHttpError, registerUser } from "@/services/api";
 
 export const Route = createFileRoute("/cadastro")({
@@ -152,6 +152,7 @@ function CadastroPage() {
           </Link>
         </p>
       </div>
+      <LoadingOverlay show={loading} />
     </main>
   );
 }

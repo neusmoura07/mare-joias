@@ -1,7 +1,7 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
-import { Spinner } from "@/components/ui/spinner";
+import { LoadingOverlay, Spinner } from "@/components/ui/spinner";
 
 const SPINNER_SIZES = [
   { size: "sm", expected: "size-4" },
@@ -58,5 +58,37 @@ describe("Spinner", () => {
 
     expect(classes).toContain("text-primary-foreground");
     expect(classes).not.toContain("text-primary");
+  });
+});
+
+describe("LoadingOverlay", () => {
+  it("não renderiza nada quando show é falso", () => {
+    render(<LoadingOverlay />);
+
+    expect(screen.queryByTestId("loading-overlay")).not.toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+
+  it("renderiza overlay em tela cheia com fundo meio escuro e apenas o spinner", () => {
+    render(<LoadingOverlay show />);
+
+    const overlay = screen.getByTestId("loading-overlay");
+    const classes = overlay.className.split(/\s+/);
+
+    expect(classes).toEqual(
+      expect.arrayContaining(["fixed", "inset-0", "bg-black/50", "items-center", "justify-center"])
+    );
+    expect(overlay).toHaveAttribute("aria-busy", "true");
+
+    const status = within(overlay).getByRole("status", { name: "Carregando..." });
+
+    expect(overlay.children).toHaveLength(1);
+    expect(iconOf(status).getAttribute("class")).toContain("size-8");
+  });
+
+  it("aceita um label acessível customizado", () => {
+    render(<LoadingOverlay show label="Finalizando pedido" />);
+
+    expect(screen.getByRole("status", { name: "Finalizando pedido" })).toBeInTheDocument();
   });
 });

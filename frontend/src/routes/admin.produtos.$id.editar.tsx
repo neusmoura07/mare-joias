@@ -4,6 +4,7 @@ import { ProductInfoForm } from '../components/admin/ProductInfoForm'
 import { ProductImageUpload } from '../components/admin/ProductImageUpload'
 import { ProductSizesManager } from '../components/admin/ProductSizesManager'
 import { httpGet, httpPut } from '@/lib/http'
+import { LoadingOverlay } from '@/components/ui/spinner'
 import type { ProductSize } from '@/types/product'
 
 export const Route = createFileRoute('/admin/produtos/$id/editar')({
@@ -25,6 +26,7 @@ function EditarProdutoAdmin() {
   const navigate = useNavigate()
 
   const [loading, setLoading] = useState(true)
+  const [saving, setSaving] = useState(false)
   const [status, setStatus] = useState('')
   const [initialSizes, setInitialSizes] = useState<ProductSize[]>([])
   const [formData, setFormData] = useState({
@@ -75,6 +77,7 @@ function EditarProdutoAdmin() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setStatus('A guardar alterações...')
+    setSaving(true)
 
     try {
       await httpPut<void>(`/products/${id}`, formData, {
@@ -86,10 +89,19 @@ function EditarProdutoAdmin() {
       navigate({ to: '/admin/produtos' })
     } catch (error) {
       setStatus(`Erro: ${error instanceof Error ? error.message : 'Falha ao atualizar'}`)
+    } finally {
+      setSaving(false)
     }
   }
 
-  if (loading) return <div className="p-8 text-slate-500">A carregar dados da joia...</div>
+  if (loading) {
+    return (
+      <>
+        <div className="p-8 text-slate-500">A carregar dados da joia...</div>
+        <LoadingOverlay show />
+      </>
+    )
+  }
 
   return (
     <div className="max-w-2xl mx-auto p-6 bg-white rounded-lg shadow-md mt-10 mb-10">
@@ -119,6 +131,7 @@ function EditarProdutoAdmin() {
         productId={id} 
         initialSizes={initialSizes} 
       />
+      <LoadingOverlay show={saving} />
     </div>
   )
 }

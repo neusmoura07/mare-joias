@@ -3,7 +3,7 @@ import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/
 import { ShieldAlert } from "lucide-react";
 
 import { clearStoredToken, getAuthSession } from "@/lib/auth";
-import { Spinner } from "@/components/ui/spinner";
+import { Spinner, LoadingOverlay } from "@/components/ui/spinner";
 import { ApiHttpError, getAdminOrders } from "@/services/api";
 
 export const Route = createFileRoute("/admin")({
@@ -74,6 +74,7 @@ function AdminLayout() {
           <Spinner size="md" />
           <p className="text-sm font-medium">A verificar suas permissões...</p>
         </div>
+        <LoadingOverlay show />
       </main>
     );
   }

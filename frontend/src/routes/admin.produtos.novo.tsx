@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
 import { useState } from 'react'
 import { httpPost } from '@/lib/http'
+import { LoadingOverlay } from '@/components/ui/spinner'
 
 export const Route = createFileRoute('/admin/produtos/novo')({
   component: NovoProdutoAdmin,
@@ -22,6 +23,7 @@ function NovoProdutoAdmin() {
   })
 
   const [status, setStatus] = useState('')
+  const [saving, setSaving] = useState(false)
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target
@@ -34,6 +36,7 @@ function NovoProdutoAdmin() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setStatus('A criar joia...')
+    setSaving(true)
 
     try {
       // Captura o produto recém-criado devolvido pelo Spring Boot
@@ -51,6 +54,8 @@ function NovoProdutoAdmin() {
       })
     } catch (error) {
       setStatus(`Erro: ${error instanceof Error ? error.message : 'Erro de ligação ao servidor.'}`)
+    } finally {
+      setSaving(false)
     }
   }
 
@@ -116,6 +121,7 @@ function NovoProdutoAdmin() {
 
         {status && <p className="mt-4 text-center font-medium text-slate-700">{status}</p>}
       </form>
+      <LoadingOverlay show={saving} />
     </div>
   )
 }
