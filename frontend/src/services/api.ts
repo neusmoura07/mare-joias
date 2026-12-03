@@ -1,8 +1,15 @@
-import { ApiHttpError, httpGet, httpPost } from "../lib/http";
+import { ApiHttpError, httpDelete, httpGet, httpPost } from "../lib/http";
 
 export { ApiHttpError };
 
 export interface AddressCreatePayload {
+  zipCode: string;
+  street: string;
+}
+
+/** Alinhado ao AddressResponseDTO do backend. */
+export interface AddressDto {
+  id: string;
   zipCode: string;
   street: string;
 }
@@ -79,6 +86,24 @@ export interface PageDto<T> {
   totalPages: number;
   number: number;
   size: number;
+}
+
+export async function getCustomerAddresses(token: string): Promise<AddressDto[]> {
+  const data = await httpGet<AddressDto[]>("/customers/me/addresses", {
+    auth: true,
+    token,
+    errorMessage: "Não foi possível carregar seus endereços.",
+  });
+
+  return Array.isArray(data) ? data : [];
+}
+
+export async function deleteCustomerAddress(addressId: string, token: string): Promise<void> {
+  await httpDelete<void>(`/customers/me/addresses/${addressId}`, {
+    auth: true,
+    token,
+    errorMessage: "Não foi possível remover o endereço.",
+  });
 }
 
 export async function createCustomerAddress(

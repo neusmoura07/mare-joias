@@ -1,6 +1,7 @@
 package br.com.marejoias.customer.controller;
 
 import br.com.marejoias.customer.controller.dto.AddressCreateDTO;
+import br.com.marejoias.customer.controller.dto.AddressResponseDTO;
 import br.com.marejoias.customer.controller.dto.CustomerUpdateDTO;
 import br.com.marejoias.customer.services.CustomerService;
 import lombok.RequiredArgsConstructor;
@@ -9,6 +10,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.security.Principal;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -24,6 +26,17 @@ public class CustomerController {
                                                Principal principal,
                                                @RequestBody CustomerUpdateDTO dto) {
         customerService.updateCustomer(id, principal.getName(), dto);
+        return ResponseEntity.noContent().build();
+    }
+
+    @GetMapping("/me/addresses")
+    public ResponseEntity<List<AddressResponseDTO>> listAddresses(Principal principal) {
+        return ResponseEntity.ok(customerService.listAddressesByEmail(principal.getName()));
+    }
+
+    @DeleteMapping("/me/addresses/{addressId}")
+    public ResponseEntity<Void> deleteAddress(@PathVariable UUID addressId, Principal principal) {
+        customerService.deleteAddressByEmail(principal.getName(), addressId);
         return ResponseEntity.noContent().build();
     }
 
