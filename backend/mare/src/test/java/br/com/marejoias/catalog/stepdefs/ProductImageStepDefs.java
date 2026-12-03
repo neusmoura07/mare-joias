@@ -25,6 +25,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 public class ProductImageStepDefs {
 
+    /**
+     * Assinatura real de um JPEG (FF D8 FF E0 ...), exigida pela validação de magic bytes.
+     */
+    private static final byte[] JPEG_BYTES = {
+            (byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0,
+            0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01
+    };
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -79,7 +87,7 @@ public class ProductImageStepDefs {
                 "file", // Nome do parâmetro que o Controller espera (@RequestParam("file"))
                 "foto.jpg",
                 "image/jpeg",
-                "conteudo_falso_da_imagem".getBytes()
+                JPEG_BYTES
         );
 
         // 2. Ensinamos o Mockito a retornar uma URL falsa quando o serviço for chamado
@@ -94,6 +102,20 @@ public class ProductImageStepDefs {
     @Quando("eu tentar enviar um arquivo de imagem para a rota de upload deste produto")
     public void eu_tentar_enviar_um_arquivo_de_imagem_para_a_rota_de_upload_deste_produto() throws Exception {
         eu_enviar_um_arquivo_de_imagem_valido_para_a_rota_de_upload_deste_produto();
+    }
+
+    @Quando("eu enviar um arquivo de imagem com tipo {string} e conteúdo inválido para a rota de upload deste produto")
+    public void eu_enviar_um_arquivo_de_imagem_com_tipo_e_conteudo_invalido(String contentType) throws Exception {
+        MockMultipartFile invalidImage = new MockMultipartFile(
+                "file",
+                "arquivo-invalido",
+                contentType,
+                "<html>conteudo-invalido</html>".getBytes()
+        );
+
+        resultActions = mockMvc.perform(multipart("/api/v1/products/" + currentProductId + "/image")
+                .file(invalidImage)
+                .with(securityUser));
     }
 
     @Quando("eu enviar um arquivo de imagem válido para a rota de upload de um produto inexistente")

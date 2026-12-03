@@ -92,6 +92,13 @@ public class SecurityPoliciesStepDefs {
         httpResponse.setResultActions(mockMvc.perform(get(caminho)));
     }
 
+    @Quando("o cliente enviar uma requisição GET para {string} com o cabeçalho {string} igual a {string}")
+    public void oClienteEnviarUmaRequisicaoGetComCabecalho(String caminho, String nomeCabecalho, String valor)
+            throws Exception {
+        httpResponse.setResultActions(mockMvc.perform(get(caminho)
+                .header(nomeCabecalho, valor)));
+    }
+
     @Então("o sistema deve interceptar e recusar a requisição")
     public void oSistemaDeveInterceptarERecusarARequisicao() {
     }

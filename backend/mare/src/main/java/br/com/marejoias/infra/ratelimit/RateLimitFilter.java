@@ -17,12 +17,15 @@ import java.util.Map;
 public class RateLimitFilter extends OncePerRequestFilter {
 
     private final RateLimitService rateLimitService;
+    private final ClientIpResolver clientIpResolver;
     private final ObjectMapper objectMapper;
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
             throws ServletException, IOException {
-        if (rateLimitService.tryAcquire(request.getRemoteAddr())) {
+        String clientIp = clientIpResolver.resolve(request);
+
+        if (rateLimitService.tryAcquire(clientIp)) {
             filterChain.doFilter(request, response);
             return;
         }

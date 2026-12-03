@@ -1,6 +1,9 @@
 package br.com.marejoias.catalog.controller;
 
+import br.com.marejoias.catalog.service.ImageStorageService;
 import br.com.marejoias.catalog.service.ProductService;
+import br.com.marejoias.catalog.exception.InvalidImageException;
+import br.com.marejoias.catalog.service.ImageUploadValidator;
 import br.com.marejoias.identity.repository.UserRepository;
 import br.com.marejoias.identity.service.TokenService;
 import org.junit.jupiter.api.Test;
@@ -47,6 +50,22 @@ public class ProductImageUploadControllerTest {
         mockMvc.perform(multipart("/api/v1/products/" + productId + "/image")
                         .file(file))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    void shouldReturn400WhenImageIsInvalid() throws Exception {
+        UUID productId = UUID.randomUUID();
+        MockMultipartFile file = new MockMultipartFile("file", "icone.svg", "image/svg+xml",
+                "<svg/>".getBytes());
+
+        doThrow(new InvalidImageException(ImageUploadValidator.UNSUPPORTED_TYPE_MESSAGE))
+                .when(productService).uploadProductImage(eq(productId), any());
+
+        mockMvc.perform(multipart("/api/v1/products/" + productId + "/image")
+                        .file(file))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message")
+                        .value(ImageUploadValidator.UNSUPPORTED_TYPE_MESSAGE));
     }
 
     @Test
