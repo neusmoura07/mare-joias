@@ -26,6 +26,10 @@ public class MercadoPagoPaymentService {
 
     private static final Logger log = LoggerFactory.getLogger(MercadoPagoPaymentService.class);
 
+    static final String DEV_PLACEHOLDER_ACCESS_TOKEN = "TEST-token-de-desenvolvimento";
+    static final String PAYMENT_UNAVAILABLE_MESSAGE =
+            "Não foi possível iniciar o pagamento no momento. Tente novamente.";
+
     @Value("${mercadopago.back-urls.success}")
     private String successUrl;
 
@@ -35,7 +39,19 @@ public class MercadoPagoPaymentService {
     @Value("${mercadopago.back-urls.failure}")
     private String failureUrl;
 
+    @Value("${mercadopago.access-token:}")
+    private String accessToken;
+
+    @Value("${mercadopago.simulated:false}")
+    private boolean simulated;
+
     public String createPaymentPreference(Order order, List<OrderItem> items) {
+        if (isDevSimulationEnabled()) {
+            order.setPaymentGatewayId("DEV-PREF-" + order.getId());
+            return successUrl + "?external_reference=" + order.getId()
+                    + "&status=approved&payment_id=DEV-" + System.currentTimeMillis();
+        }
+
         List<PreferenceItemRequest> preferenceItems = items.stream().map(item -> {
             BigDecimal precoUnitario = new BigDecimal(item.getUnitPriceCentsSnapshot())
                     .divide(new BigDecimal(100));
@@ -71,13 +87,21 @@ public class MercadoPagoPaymentService {
             // Nunca logar o conteúdo bruto da resposta nem o access-token: pode conter PII.
             log.error("Falha ao criar preferência de pagamento no Mercado Pago. orderId={} statusCode={} message={}",
                     order.getId(), e.getStatusCode(), e.getMessage());
-            throw new RuntimeException("Erro ao comunicar com o Mercado Pago", e);
+            throw new IllegalStateException(PAYMENT_UNAVAILABLE_MESSAGE, e);
 
         } catch (Exception e) {
             log.error("Erro inesperado ao criar preferência de pagamento no Mercado Pago. orderId={}",
                     order.getId(), e);
-            throw new RuntimeException("Erro ao comunicar com o Mercado Pago", e);
+            throw new IllegalStateException(PAYMENT_UNAVAILABLE_MESSAGE, e);
         }
+    }
+
+    /**
+     * Simulação permitida apenas em desenvolvimento: exige a flag explícita e o
+     * token placeholder, evitando ativar o modo simulado com credenciais reais.
+     */
+    private boolean isDevSimulationEnabled() {
+        return simulated && DEV_PLACEHOLDER_ACCESS_TOKEN.equals(accessToken);
     }
 
     public MercadoPagoPaymentDetails getPaymentDetails(Long paymentId) {

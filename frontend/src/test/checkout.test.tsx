@@ -114,9 +114,10 @@ const CHECKOUT_FAILURE = "Falha na comunicação com o Mercado Pago.";
 type ApiScenario = {
   addresses?: AddressDto[];
   onCreateAddress?: () => Response | Promise<Response>;
+  onCheckout?: () => Response | Promise<Response>;
 };
 
-const mockApi = ({ addresses = [], onCreateAddress }: ApiScenario = {}): void => {
+const mockApi = ({ addresses = [], onCreateAddress, onCheckout }: ApiScenario = {}): void => {
   fetchMock.mockImplementation((input: unknown, init?: RequestInit) => {
     const url = String(input);
     const method = init?.method ?? "GET";
@@ -132,7 +133,9 @@ const mockApi = ({ addresses = [], onCreateAddress }: ApiScenario = {}): void =>
     }
 
     if (url.endsWith("/checkout") && method === "POST") {
-      return Promise.resolve(jsonResponse({ message: CHECKOUT_FAILURE }, 502));
+      return Promise.resolve(
+        onCheckout ? onCheckout() : jsonResponse({ message: CHECKOUT_FAILURE }, 502)
+      );
     }
 
     return Promise.reject(new Error(`Chamada inesperada: ${method} ${url}`));
@@ -223,5 +226,38 @@ describe("CheckoutPage — endereços de entrega", () => {
     if (!checkoutCall) throw new Error("POST de checkout não realizado");
 
     expect(bodyOf(checkoutCall)).toMatchObject({ addressId: "addr-new" });
+  });
+
+  it("exibe o alerta com a mensagem da API e mantém o formulário quando o checkout falha", async () => {
+    storeValidSession();
+    const apiMessage = "Não foi possível iniciar o pagamento no momento. Tente novamente.";
+
+    mockApi({
+      addresses: [],
+      onCheckout: () => jsonResponse({ message: apiMessage }, 422),
+    });
+
+    const user = userEvent.setup();
+    render(createElement(CheckoutPage));
+
+    await screen.findByPlaceholderText("Quem irá receber?");
+    await user.type(screen.getByPlaceholderText("Quem irá receber?"), "Ana Souza");
+    await user.type(screen.getByPlaceholderText("00000-000"), "20040-020");
+    await user.type(screen.getByPlaceholderText("AL"), "RJ");
+    await user.type(
+      screen.getByPlaceholderText("Ex: Av. Silvio Carlos Viana, 123"),
+      "Av. Atlântica, 100"
+    );
+    await user.type(screen.getByPlaceholderText("Maceió"), "Rio de Janeiro");
+    await user.click(screen.getByRole("button", { name: /Ir para o pagamento/ }));
+
+    const alert = await screen.findByRole("alert");
+
+    expect(alert).toHaveTextContent(apiMessage);
+    expect(screen.queryByTestId("loading-overlay")).not.toBeInTheDocument();
+    expect(screen.getByPlaceholderText("00000-000")).toHaveValue("20040-020");
+    expect(screen.getByPlaceholderText("Ex: Av. Silvio Carlos Viana, 123")).toHaveValue(
+      "Av. Atlântica, 100"
+    );
   });
 });

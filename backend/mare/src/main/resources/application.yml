@@ -47,6 +47,7 @@ cloudinary:
 
 mercadopago:
   access-token: ${MP_ACCESS_TOKEN}
+  simulated: ${MP_SIMULATED:false}
   webhook-secret: ${MP_WEBHOOK_SECRET}
   back-urls:
     success: ${MP_BACK_URL_SUCCESS}

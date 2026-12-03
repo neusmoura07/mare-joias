@@ -21,3 +21,12 @@ Funcionalidade: API de Finalização de Compra (Checkout API)
     Então a API deve recusar o pedido
     E retornar uma mensagem de erro informando "Estoque insuficiente para o produto Colar de Prata"
     E retornar o status HTTP 422
+
+  Cenário: API deve retornar HTTP 422 amigável quando o gateway de pagamento falhar
+    Dado que estou autenticado na API como cliente
+    E o produto "Brinco de Prata" possui 2 unidades em estoque para o tamanho "Único" custando 10000 centavos
+    E o gateway de pagamento está indisponível
+    Quando eu enviar um POST de checkout comprando 1 unidades da "Brinco de Prata" tamanho "Único"
+    Então a API deve recusar o pedido
+    E retornar uma mensagem de erro informando "Não foi possível iniciar o pagamento no momento. Tente novamente."
+    E retornar o status HTTP 422

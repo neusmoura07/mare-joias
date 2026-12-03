@@ -26,6 +26,7 @@ cloudinary:
 
 mercadopago:
   access-token: ${MP_ACCESS_TOKEN:TEST-token-de-desenvolvimento}
+  simulated: ${MP_SIMULATED:true}
   webhook-secret: ${MP_WEBHOOK_SECRET:test-webhook-secret-mare-joias}
   back-urls:
     success: ${MP_BACK_URL_SUCCESS:http://localhost:3000/checkout/sucesso}
