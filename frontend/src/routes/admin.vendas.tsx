@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
 import { httpGet, httpPatch } from '@/lib/http'
+import { LoadingOverlay } from '@/components/ui/spinner'
 
 export const Route = createFileRoute('/admin/vendas')({
   component: VendasAdmin,
@@ -63,7 +64,14 @@ function VendasAdmin() {
     }
   }
 
-  if (loading) return <div className="p-8 text-slate-500">A carregar vendas...</div>
+  if (loading) {
+    return (
+      <>
+        <div className="p-8 text-slate-500">A carregar vendas...</div>
+        <LoadingOverlay show />
+      </>
+    )
+  }
 
   return (
     <div className="p-8">
