@@ -1,5 +1,8 @@
 export const TOKEN_STORAGE_KEY = "mare_token";
 
+/** Evento emitido no `window` sempre que a sessão local muda (login/logout). */
+export const AUTH_CHANGE_EVENT = "mare-auth-change";
+
 export type JwtPayload = {
   sub?: string | undefined;
   role?: string | undefined;
@@ -13,6 +16,16 @@ export type AuthSession = {
 };
 
 const isBrowser = (): boolean => typeof window !== "undefined";
+
+const emitAuthChange = (): void => {
+  if (!isBrowser()) return;
+
+  try {
+    window.dispatchEvent(new Event(AUTH_CHANGE_EVENT));
+  } catch {
+    // Ambiente sem suporte a eventos: os listeners simplesmente não são notificados.
+  }
+};
 
 /**
  * Lê o JWT armazenado. Retorna `null` no SSR ou quando o storage não está acessível.
@@ -35,6 +48,8 @@ export function setStoredToken(token: string): void {
   } catch {
     // Storage indisponível (modo privado/cotas): a sessão simplesmente não persiste.
   }
+
+  emitAuthChange();
 }
 
 export function clearStoredToken(): void {
@@ -45,6 +60,8 @@ export function clearStoredToken(): void {
   } catch {
     // Nada a fazer se o storage está bloqueado.
   }
+
+  emitAuthChange();
 }
 
 /**
