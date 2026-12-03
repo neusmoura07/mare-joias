@@ -18,6 +18,7 @@ class ProductionHardeningConfigTest {
 
     private static final List<String> SENSITIVE_KEYS = List.of(
             "api.security.token.secret",
+            "api.security.cpf.encryption-key",
             "mercadopago.webhook-secret",
             "mercadopago.access-token",
             "cloudinary.url",
@@ -95,6 +96,14 @@ class ProductionHardeningConfigTest {
                 key + " deve usar um placeholder de ambiente, mas foi: " + propertyValue);
         assertFalse(propertyValue.contains(":"),
                 key + " não deve ter fallback hardcoded, mas foi: " + propertyValue);
+    }
+
+    @Test
+    void shouldRequireCpfEncryptionKeyWithoutHardcodedFallback() throws Exception {
+        Map<String, Object> base = load("application.yml");
+
+        assertEquals("${CPF_ENCRYPTION_KEY}", value(base, "api.security.cpf.encryption-key"),
+                "application.yml deve exigir CPF_ENCRYPTION_KEY sem fallback hardcoded");
     }
 
     @Test

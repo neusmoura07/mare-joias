@@ -16,6 +16,8 @@ api:
   security:
     token:
       secret: ${JWT_SECRET:minha-senha-super-secreta-mare-joias-123}
+    cpf:
+      encryption-key: ${CPF_ENCRYPTION_KEY:dev-cpf-encryption-key-mare-joias-123456}
   cors:
     allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:3000,http://localhost:8081}
 

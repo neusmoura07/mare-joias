@@ -11,7 +11,6 @@ import br.com.marejoias.checkout.repository.OrderItemRepository;
 import br.com.marejoias.checkout.repository.OrderRepository;
 import br.com.marejoias.checkout.service.CheckoutService;
 import br.com.marejoias.customer.domain.entity.Address;
-import br.com.marejoias.customer.domain.entity.Customer;
 import br.com.marejoias.customer.repository.AddressRepository;
 import br.com.marejoias.identity.domain.entity.User;
 import br.com.marejoias.identity.repository.UserRepository;
@@ -66,7 +65,7 @@ class CheckoutServiceTest {
         return Address.builder()
                 .id(UUID.randomUUID())
                 .street("Rua das Joias, 100")
-                .customer(Customer.builder().id(user.getId()).build())
+                .user(user)
                 .build();
     }
 
@@ -297,11 +296,11 @@ class CheckoutServiceTest {
         UUID sizeId = UUID.randomUUID();
 
         User user = userWithId(UUID.randomUUID());
-        Customer otherCustomer = Customer.builder().id(UUID.randomUUID()).build();
+        User otherUser = User.builder().id(UUID.randomUUID()).build();
         Address address = Address.builder()
                 .id(addressId)
                 .street("Endereço Alheio")
-                .customer(otherCustomer)
+                .user(otherUser)
                 .build();
 
         CheckoutRequestDTO requestDto = new CheckoutRequestDTO(

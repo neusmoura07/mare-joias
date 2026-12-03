@@ -6,6 +6,7 @@ import br.com.marejoias.identity.controller.dto.RegisterDTO;
 import br.com.marejoias.identity.domain.entity.User;
 import br.com.marejoias.identity.domain.enums.Role;
 import br.com.marejoias.identity.repository.UserRepository;
+import br.com.marejoias.identity.service.CpfProtectionService;
 import br.com.marejoias.identity.service.TokenService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -28,6 +29,7 @@ public class AuthController {
     private final TokenService tokenService;
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final CpfProtectionService cpfProtectionService;
 
     @PostMapping("/login")
     public ResponseEntity<LoginResponseDTO> login(@RequestBody @Valid AuthenticationDTO data) {
@@ -40,8 +42,19 @@ public class AuthController {
 
     @PostMapping("/register")
     public ResponseEntity<Void> register(@RequestBody @Valid RegisterDTO data) {
-        // Verifica se o email já existe para não quebrar a constraint do banco
+        // Normaliza o CPF (remove pontos/hífen) e exige exatamente 11 dígitos.
+        String normalizedCpf = cpfProtectionService.normalize(data.cpf());
+        if (normalizedCpf == null || normalizedCpf.length() != 11) {
+            return ResponseEntity.badRequest().build();
+        }
+
+        // Resposta genérica (400) para não enumerar se o conflito foi email ou CPF.
         if (this.userRepository.findByEmail(data.email()).isPresent()) {
+            return ResponseEntity.badRequest().build();
+        }
+
+        String cpfHash = cpfProtectionService.blindIndex(normalizedCpf);
+        if (this.userRepository.existsByCpfHash(cpfHash)) {
             return ResponseEntity.badRequest().build();
         }
 
@@ -52,7 +65,8 @@ public class AuthController {
                 .name(data.name())
                 .email(data.email())
                 .passwordHash(encryptedPassword) // Salvando o hash, e não a senha pura!
-                .cpf(data.cpf())
+                .cpf(normalizedCpf)
+                .cpfHash(cpfHash)
                 .role(Role.CUSTOMER)
                 .build();
 
