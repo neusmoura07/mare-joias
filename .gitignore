@@ -5,3 +5,6 @@ docs/
 
 # Maestri
 .maestri/
+
+# IDE
+.idea/workspace.xml
