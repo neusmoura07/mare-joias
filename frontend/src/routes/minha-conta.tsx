@@ -1,11 +1,21 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { Spinner, LoadingOverlay } from "@/components/ui/spinner";
 import { clearStoredToken, getAuthSession } from "@/lib/auth";
 import { formatCurrency } from "@/lib/format";
-import { ApiHttpError, getMyOrders, type OrderDto } from "@/services/api";
+import {
+  ApiHttpError,
+  createCustomerAddress,
+  deleteCustomerAddress,
+  getCustomerAddresses,
+  getMyOrders,
+  type AddressDto,
+  type OrderDto,
+} from "@/services/api";
 
 export const Route = createFileRoute("/minha-conta")({
   beforeLoad: () => {
@@ -61,12 +71,24 @@ const formatOrderDate = (value: string): string => {
   return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString("pt-BR");
 };
 
+/** Limite imposto pelo backend (`MaxAddressesReachedException` -> 422). */
+const MAX_ADDRESSES = 3;
+
 function MinhaContaPage() {
   const navigate = useNavigate();
   const [email, setEmail] = useState<string>("");
   const [orders, setOrders] = useState<OrderDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  const [addresses, setAddresses] = useState<AddressDto[]>([]);
+  const [addressesLoading, setAddressesLoading] = useState(true);
+  const [addressesError, setAddressesError] = useState<string | null>(null);
+  const [newZipCode, setNewZipCode] = useState("");
+  const [newStreet, setNewStreet] = useState("");
+  const [addressFormError, setAddressFormError] = useState<string | null>(null);
+  const [savingAddress, setSavingAddress] = useState(false);
+  const [removingAddressId, setRemovingAddressId] = useState<string | null>(null);
 
   useEffect(() => {
     const session = getAuthSession();
@@ -107,6 +129,124 @@ function MinhaContaPage() {
       active = false;
     };
   }, [navigate]);
+
+  useEffect(() => {
+    const session = getAuthSession();
+
+    if (!session) return;
+
+    let active = true;
+
+    setAddressesLoading(true);
+    setAddressesError(null);
+
+    getCustomerAddresses(session.token)
+      .then((data) => {
+        if (active) setAddresses(data);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+
+        if (err instanceof ApiHttpError && err.status === 401) {
+          clearStoredToken();
+          void navigate({ to: "/login", search: { redirect: "/minha-conta" } });
+          return;
+        }
+
+        setAddressesError(
+          err instanceof Error ? err.message : "Não foi possível carregar seus endereços."
+        );
+      })
+      .finally(() => {
+        if (active) setAddressesLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [navigate]);
+
+  const maxAddressesReached = addresses.length >= MAX_ADDRESSES;
+
+  const handleAddAddress = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+
+    if (savingAddress || maxAddressesReached) return;
+
+    const session = getAuthSession();
+
+    if (!session) {
+      void navigate({ to: "/login", search: { redirect: "/minha-conta" } });
+      return;
+    }
+
+    const zipCode = newZipCode.trim();
+    const street = newStreet.trim();
+
+    if (!zipCode || !street) {
+      setAddressFormError("Informe o CEP e o endereço para cadastrar.");
+      return;
+    }
+
+    setSavingAddress(true);
+    setAddressFormError(null);
+
+    try {
+      const id = await createCustomerAddress({ zipCode, street }, session.token);
+
+      setAddresses((current) => [...current, { id, zipCode, street }]);
+      setNewZipCode("");
+      setNewStreet("");
+    } catch (err: unknown) {
+      if (err instanceof ApiHttpError && err.status === 401) {
+        clearStoredToken();
+        void navigate({ to: "/login", search: { redirect: "/minha-conta" } });
+        return;
+      }
+
+      if (err instanceof ApiHttpError && err.status === 422) {
+        setAddressFormError("Você já atingiu o limite de 3 endereços.");
+        return;
+      }
+
+      setAddressFormError(
+        err instanceof Error ? err.message : "Não foi possível salvar o endereço."
+      );
+    } finally {
+      setSavingAddress(false);
+    }
+  };
+
+  const handleRemoveAddress = async (addressId: string) => {
+    if (removingAddressId) return;
+
+    const session = getAuthSession();
+
+    if (!session) {
+      void navigate({ to: "/login", search: { redirect: "/minha-conta" } });
+      return;
+    }
+
+    setRemovingAddressId(addressId);
+    setAddressesError(null);
+
+    try {
+      await deleteCustomerAddress(addressId, session.token);
+      setAddresses((current) => current.filter((address) => address.id !== addressId));
+    } catch (err: unknown) {
+      if (err instanceof ApiHttpError && err.status === 401) {
+        clearStoredToken();
+        void navigate({ to: "/login", search: { redirect: "/minha-conta" } });
+        return;
+      }
+
+      setAddressesError(
+        err instanceof Error ? err.message : "Não foi possível remover o endereço."
+      );
+    } finally {
+      setRemovingAddressId(null);
+    }
+  };
 
   const handleLogout = () => {
     clearStoredToken();
@@ -210,8 +350,124 @@ function MinhaContaPage() {
             </article>
           ))}
         </div>
+
+        <h2 className="mt-14 font-serif text-3xl">Meus endereços</h2>
+
+        {addressesLoading && (
+          <div className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">
+            <Spinner size="md" /> A carregar seus endereços...
+          </div>
+        )}
+
+        {!addressesLoading && addressesError && (
+          <div
+            role="alert"
+            className="mt-6 rounded-md border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-600"
+          >
+            {addressesError}
+          </div>
+        )}
+
+        {!addressesLoading && !addressesError && addresses.length === 0 && (
+          <p className="mt-6 text-sm text-muted-foreground">
+            Você ainda não cadastrou nenhum endereço.
+          </p>
+        )}
+
+        {!addressesLoading && addresses.length > 0 && (
+          <ul className="mt-6 space-y-3">
+            {addresses.map((address) => (
+              <li
+                key={address.id}
+                className="flex flex-wrap items-start justify-between gap-4 border border-slate-200 bg-background p-5"
+              >
+                <div>
+                  <p className="font-medium">{address.street}</p>
+                  <p className="mt-1 text-sm text-muted-foreground">CEP {address.zipCode}</p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-label={`Remover endereço ${address.street}`}
+                  onClick={() => void handleRemoveAddress(address.id)}
+                  disabled={removingAddressId !== null}
+                >
+                  Remover
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <div className="mt-8 border border-slate-200 bg-background p-5 sm:p-6">
+          <h3 className="font-serif text-2xl">Novo endereço</h3>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Você pode cadastrar até {MAX_ADDRESSES} endereços.
+          </p>
+
+          {maxAddressesReached && (
+            <p className="mt-3 rounded-md border border-amber-200 bg-amber-50 p-3 text-sm font-medium text-amber-800">
+              Limite de {MAX_ADDRESSES} endereços atingido. Remova um endereço para cadastrar
+              outro.
+            </p>
+          )}
+
+          {addressFormError && (
+            <div
+              role="alert"
+              className="mt-3 rounded-md border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-600"
+            >
+              {addressFormError}
+            </div>
+          )}
+
+          <form onSubmit={handleAddAddress} className="mt-5 grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="address-zip">CEP</Label>
+              <Input
+                id="address-zip"
+                name="zipCode"
+                value={newZipCode}
+                onChange={(event) => setNewZipCode(event.target.value)}
+                placeholder="00000-000"
+                disabled={maxAddressesReached || savingAddress}
+                className="h-12"
+              />
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="address-street">Endereço</Label>
+              <Input
+                id="address-street"
+                name="street"
+                value={newStreet}
+                onChange={(event) => setNewStreet(event.target.value)}
+                placeholder="Rua e número"
+                disabled={maxAddressesReached || savingAddress}
+                className="h-12"
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <Button
+                type="submit"
+                disabled={maxAddressesReached || savingAddress}
+                className="w-full sm:w-auto"
+              >
+                {savingAddress ? (
+                  <>
+                    <Spinner size="sm" className="text-primary-foreground" /> A guardar...
+                  </>
+                ) : (
+                  "Adicionar endereço"
+                )}
+              </Button>
+            </div>
+          </form>
+        </div>
       </section>
-      <LoadingOverlay show={loading} />
+      <LoadingOverlay
+        show={loading || addressesLoading || savingAddress || removingAddressId !== null}
+      />
     </main>
   );
 }

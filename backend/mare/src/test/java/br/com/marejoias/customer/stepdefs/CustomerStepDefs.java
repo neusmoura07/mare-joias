@@ -16,8 +16,13 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -41,6 +46,7 @@ public class CustomerStepDefs {
 
     private ResultActions resultActions;
     private UUID currentCustomerId;
+    private final Map<String, UUID> addressIdsByEmail = new HashMap<>();
 
 
     @Dado("que existe um cliente com ID válido e nome {string}")
@@ -115,5 +121,79 @@ public class CustomerStepDefs {
     @Então("retornar uma mensagem de erro informando limite máximo de endereços")
     public void retornar_uma_mensagem_de_erro_informando_limite_maximo_de_enderecos() throws Exception {
         resultActions.andExpect(jsonPath("$.message").value("Limite máximo de endereços atingido"));
+    }
+
+    @Dado("que o cliente {string} com e-mail {string} possui o endereço {string} na rua {string}")
+    public void que_o_cliente_com_email_possui_o_endereco(String nome, String email, String cep, String rua) {
+        User user = User.builder()
+                .name(nome)
+                .email(email)
+                .cpf(cpfFor(email))
+                .passwordHash("senha123")
+                .role(Role.CUSTOMER)
+                .build();
+
+        user.addAddress(Address.builder()
+                .zipCode(cep)
+                .street(rua)
+                .build());
+
+        User savedUser = userRepository.save(user);
+        Address savedAddress = savedUser.getAddresses().get(savedUser.getAddresses().size() - 1);
+        addressIdsByEmail.put(email, savedAddress.getId());
+    }
+
+    @Quando("eu listar os meus endereços autenticado como {string}")
+    public void eu_listar_os_meus_enderecos_autenticado_como(String email) throws Exception {
+        resultActions = mockMvc.perform(get("/api/v1/customers/me/addresses")
+                .with(user(email).roles("CUSTOMER")));
+    }
+
+    @Então("a API de clientes deve retornar o status {int}")
+    public void a_api_de_clientes_deve_retornar_o_status(int statusEsperado) throws Exception {
+        resultActions.andExpect(status().is(statusEsperado));
+    }
+
+    @Então("a lista deve conter apenas o endereço {string} com CEP {string}")
+    public void a_lista_deve_conter_apenas_o_endereco_com_cep(String rua, String cep) throws Exception {
+        resultActions.andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].id").exists())
+                .andExpect(jsonPath("$[0].street").value(rua))
+                .andExpect(jsonPath("$[0].zipCode").value(cep));
+    }
+
+    @Quando("eu remover o meu endereço autenticado como {string}")
+    public void eu_remover_o_meu_endereco_autenticado_como(String email) throws Exception {
+        UUID addressId = addressIdsByEmail.get(email);
+        resultActions = mockMvc.perform(delete("/api/v1/customers/me/addresses/" + addressId)
+                .with(user(email).roles("CUSTOMER")));
+    }
+
+    @Quando("eu tentar remover o endereço do cliente {string} autenticado como {string}")
+    public void eu_tentar_remover_o_endereco_do_cliente_autenticado_como(String emailDono,
+                                                                         String emailAutenticado) throws Exception {
+        UUID addressId = addressIdsByEmail.get(emailDono);
+        resultActions = mockMvc.perform(delete("/api/v1/customers/me/addresses/" + addressId)
+                .with(user(emailAutenticado).roles("CUSTOMER")));
+    }
+
+    @Então("o endereço do cliente {string} deve ser removido da base de dados")
+    public void o_endereco_do_cliente_deve_ser_removido_da_base_de_dados(String email) {
+        assertTrue(addressRepository.findById(addressIdsByEmail.get(email)).isEmpty(),
+                "O endereço do cliente " + email + " deveria ter sido removido");
+    }
+
+    @Então("o endereço do cliente {string} não deve ser removido da base de dados")
+    public void o_endereco_do_cliente_nao_deve_ser_removido_da_base_de_dados(String email) {
+        assertTrue(addressRepository.findById(addressIdsByEmail.get(email)).isPresent(),
+                "O endereço do cliente " + email + " não deveria ter sido removido");
+    }
+
+    /**
+     * Gera um CPF numérico de 11 dígitos determinístico por e-mail, apenas para
+     * satisfazer a unicidade do seed de testes sem depender de valores fixos.
+     */
+    private String cpfFor(String email) {
+        return String.format("%011d", Math.abs((long) email.hashCode()) % 100_000_000_000L);
     }
 }

@@ -1,10 +1,16 @@
-import { useState, type ComponentProps, type FormEvent } from "react";
+import { useEffect, useState, type ComponentProps, type FormEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ShieldCheck, LockKeyhole, ExternalLink } from "lucide-react";
 import { useCart } from "@/contexts/cart-context";
 import { formatCurrency } from "@/lib/format";
-import { getAuthSession } from "@/lib/auth";
-import { createCustomerAddress, createCheckoutSession } from "@/services/api"; 
+import { clearStoredToken, getAuthSession } from "@/lib/auth";
+import {
+  ApiHttpError,
+  createCustomerAddress,
+  createCheckoutSession,
+  getCustomerAddresses,
+  type AddressDto,
+} from "@/services/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -27,11 +33,57 @@ const Field = ({ label, ...props }: { label: string } & ComponentProps<typeof In
   </div>
 );
 
+const NEW_ADDRESS_OPTION = "new-address";
+
 function CheckoutPage() {
   const { items, subtotal, clearCart } = useCart();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [needsLogin, setNeedsLogin] = useState(false);
+
+  const [savedAddresses, setSavedAddresses] = useState<AddressDto[]>([]);
+  const [addressesLoading, setAddressesLoading] = useState(true);
+  const [selectedAddressId, setSelectedAddressId] = useState<string>(NEW_ADDRESS_OPTION);
+
+  useEffect(() => {
+    const session = getAuthSession();
+
+    if (!session) {
+      setAddressesLoading(false);
+      return;
+    }
+
+    let active = true;
+
+    getCustomerAddresses(session.token)
+      .then((data) => {
+        if (!active) return;
+
+        setSavedAddresses(data);
+        setSelectedAddressId(data[0]?.id ?? NEW_ADDRESS_OPTION);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+
+        if (err instanceof ApiHttpError && err.status === 401) {
+          clearStoredToken();
+          setNeedsLogin(true);
+          setError("Sua sessão expirou ou você não está logado. Faça login para continuar.");
+        }
+
+        // Falha ao listar endereços não impede preencher um novo endereço manualmente.
+        setSelectedAddressId(NEW_ADDRESS_OPTION);
+      })
+      .finally(() => {
+        if (active) setAddressesLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const usingSavedAddress = selectedAddressId !== NEW_ADDRESS_OPTION;
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -52,17 +104,21 @@ function CheckoutPage() {
 
     const token = session.token;
 
-    const form = new FormData(event.currentTarget);
+    let addressId = selectedAddressId;
 
     try {
-      // 1. Cria o endereço de entrega
-      const addressId = await createCustomerAddress(
-        {
-          zipCode: String(form.get("zip")).trim(),
-          street: `${form.get("address")} - ${form.get("city")}, ${form.get("state")}`,
-        },
-        token
-      );
+      if (!usingSavedAddress) {
+        // 1. Cria o endereço de entrega apenas quando o cliente escolhe um novo
+        const form = new FormData(event.currentTarget);
+
+        addressId = await createCustomerAddress(
+          {
+            zipCode: String(form.get("zip")).trim(),
+            street: `${form.get("address")} - ${form.get("city")}, ${form.get("state")}`,
+          },
+          token
+        );
+      }
 
       // 2. Cria o pedido e gera a preferência no Mercado Pago
       const { orderId, paymentUrl } = await createCheckoutSession(
@@ -129,19 +185,99 @@ function CheckoutPage() {
 
           <section className="bg-background p-5 sm:p-8">
             <h2 className="mb-6 text-3xl">Entrega</h2>
-            <div className="grid gap-5 sm:grid-cols-2">
-              <div className="sm:col-span-2">
-                <Field label="Nome completo" name="name" placeholder="Quem irá receber?" />
+
+            {addressesLoading ? (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Spinner size="md" /> A carregar seus endereços...
               </div>
-              <Field label="CEP" name="zip" placeholder="00000-000" />
-              <Field label="Estado" name="state" placeholder="AL" maxLength={2} />
-              <div className="sm:col-span-2">
-                <Field label="Endereço (Rua e número)" name="address" placeholder="Ex: Av. Silvio Carlos Viana, 123" />
-              </div>
-              <div className="sm:col-span-2">
-                <Field label="Cidade" name="city" placeholder="Maceió" />
-              </div>
-            </div>
+            ) : (
+              <>
+                {savedAddresses.length > 0 && (
+                  <fieldset className="mb-6 space-y-3">
+                    <legend className="mb-3 text-sm font-medium">
+                      Escolha o endereço de entrega
+                    </legend>
+
+                    {savedAddresses.map((address) => {
+                      const selected = selectedAddressId === address.id;
+
+                      return (
+                        <label
+                          key={address.id}
+                          htmlFor={`checkout-address-${address.id}`}
+                          className={`flex cursor-pointer items-start gap-3 rounded-md border p-4 transition-colors ${
+                            selected ? "border-primary bg-primary/5" : "border-input"
+                          }`}
+                        >
+                          <input
+                            id={`checkout-address-${address.id}`}
+                            type="radio"
+                            name="savedAddress"
+                            value={address.id}
+                            checked={selected}
+                            onChange={() => setSelectedAddressId(address.id)}
+                            className="mt-1"
+                          />
+                          <span>
+                            <span className="block font-medium">{address.street}</span>
+                            <span className="mt-1 block text-sm text-muted-foreground">
+                              CEP {address.zipCode}
+                            </span>
+                          </span>
+                        </label>
+                      );
+                    })}
+
+                    <label
+                      htmlFor="checkout-new-address"
+                      className={`flex cursor-pointer items-start gap-3 rounded-md border p-4 transition-colors ${
+                        usingSavedAddress ? "border-input" : "border-primary bg-primary/5"
+                      }`}
+                    >
+                      <input
+                        id="checkout-new-address"
+                        type="radio"
+                        name="savedAddress"
+                        value={NEW_ADDRESS_OPTION}
+                        checked={!usingSavedAddress}
+                        onChange={() => setSelectedAddressId(NEW_ADDRESS_OPTION)}
+                        className="mt-1"
+                      />
+                      <span>
+                        <span className="block font-medium">Usar novo endereço</span>
+                        <span className="mt-1 block text-sm text-muted-foreground">
+                          Informe um endereço de entrega diferente.
+                        </span>
+                      </span>
+                    </label>
+                  </fieldset>
+                )}
+
+                {usingSavedAddress ? (
+                  <p className="text-sm text-muted-foreground">
+                    O pedido será entregue no endereço selecionado acima.
+                  </p>
+                ) : (
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <div className="sm:col-span-2">
+                      <Field label="Nome completo" name="name" placeholder="Quem irá receber?" />
+                    </div>
+                    <Field label="CEP" name="zip" placeholder="00000-000" />
+                    <Field label="Estado" name="state" placeholder="AL" maxLength={2} />
+                    <div className="sm:col-span-2">
+                      <Field
+                        label="Endereço (Rua e número)"
+                        name="address"
+                        placeholder="Ex: Av. Silvio Carlos Viana, 123"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <Field label="Cidade" name="city" placeholder="Maceió" />
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
           </section>
 
           <section className="mt-5 bg-background p-5 sm:p-8">
@@ -213,7 +349,7 @@ function CheckoutPage() {
           </div>
         </aside>
       </form>
-      <LoadingOverlay show={loading} />
+      <LoadingOverlay show={loading || addressesLoading} />
     </main>
   );
 }
