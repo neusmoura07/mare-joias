@@ -51,7 +51,7 @@ public class CheckoutService {
                 .orElseThrow(() -> new EntityNotFoundException("Endereço não encontrado."));
 
         // IDOR: garante que o endereço pertence ao utilizador autenticado antes de qualquer efeito colateral
-        if (address.getCustomer() == null || !address.getCustomer().getId().equals(user.getId())) {
+        if (address.getUser() == null || !address.getUser().getId().equals(user.getId())) {
             throw new AccessDeniedException("Endereço não pertence ao usuário autenticado.");
         }
 

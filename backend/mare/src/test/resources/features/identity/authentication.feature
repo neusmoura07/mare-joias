@@ -24,3 +24,23 @@ Funcionalidade: Autenticação e Registo de Utilizadores
     Quando eu envio um pedido POST para "/api/v1/auth/login" com o email "login@teste.com" e senha "senha123"
     Então a resposta deve ter o status 200
     E o corpo da resposta deve conter o campo "token" preenchido
+
+  Cenário: CPF é persistido cifrado com blind index após o registo
+    Dado que eu tenho os seguintes dados de registo:
+      | name | email           | password | cpf            |
+      | Ana  | ana@teste.com   | 123456   | 123.456.789-00 |
+    Quando eu envio um pedido POST para "/api/v1/auth/register" com esses dados
+    Então a resposta deve ter o status 201
+    E o CPF do utilizador "ana@teste.com" deve estar cifrado com prefixo "v1:" e blind index preenchido
+
+  Cenário: Falha ao registar utilizador com CPF duplicado mesmo com formatação distinta
+    Dado que eu tenho os seguintes dados de registo:
+      | name | email          | password | cpf            |
+      | Ana  | ana@teste.com  | 123456   | 123.456.789-00 |
+    Quando eu envio um pedido POST para "/api/v1/auth/register" com esses dados
+    Então a resposta deve ter o status 201
+    E que eu tenho os seguintes dados de registo:
+      | name | email            | password | cpf         |
+      | Bia  | bia@teste.com    | 654321   | 12345678900 |
+    Quando eu envio um pedido POST para "/api/v1/auth/register" com esses dados
+    Então a resposta deve ter o status 400

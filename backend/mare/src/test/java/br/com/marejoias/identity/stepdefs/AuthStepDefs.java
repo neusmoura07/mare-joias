@@ -15,12 +15,17 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -39,6 +44,9 @@ public class AuthStepDefs {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     private ResultActions resultActions;
     private RegisterDTO registerData;
@@ -107,5 +115,23 @@ public class AuthStepDefs {
     public void o_corpo_da_resposta_deve_conter_o_campo_preenchido(String field) throws Exception {
         resultActions.andExpect(jsonPath("$." + field).exists())
                      .andExpect(jsonPath("$." + field).isNotEmpty());
+    }
+
+    @Então("o CPF do utilizador {string} deve estar cifrado com prefixo {string} e blind index preenchido")
+    public void o_cpf_do_utilizador_deve_estar_cifrado_com_prefixo_e_blind_index_preenchido(
+            String email, String prefixo) {
+        Map<String, Object> row = jdbcTemplate.queryForMap(
+                "SELECT cpf, cpf_hash FROM users WHERE email = ?", email);
+
+        String cpf = (String) row.get("cpf");
+        String cpfHash = (String) row.get("cpf_hash");
+
+        assertNotNull(cpf, "A coluna cpf não deveria estar nula");
+        assertTrue(cpf.startsWith(prefixo), "O CPF persistido deve começar com " + prefixo);
+        assertFalse(cpf.matches("\\d{11}"), "O CPF não pode ser persistido em texto claro");
+
+        assertNotNull(cpfHash, "A coluna cpf_hash (blind index) deve estar preenchida");
+        assertEquals(64, cpfHash.length(), "O blind index HMAC-SHA256 em hex deve ter 64 caracteres");
+        assertTrue(cpfHash.matches("[0-9a-f]{64}"), "O blind index deve ser hexadecimal minúsculo");
     }
 }

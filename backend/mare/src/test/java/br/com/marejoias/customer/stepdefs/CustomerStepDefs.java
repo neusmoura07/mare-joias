@@ -2,9 +2,10 @@ package br.com.marejoias.customer.stepdefs;
 
 import br.com.marejoias.customer.controller.dto.CustomerUpdateDTO;
 import br.com.marejoias.customer.domain.entity.Address;
-import br.com.marejoias.customer.domain.entity.Customer;
 import br.com.marejoias.customer.repository.AddressRepository;
-import br.com.marejoias.customer.repository.CustomerRepository;
+import br.com.marejoias.identity.domain.entity.User;
+import br.com.marejoias.identity.domain.enums.Role;
+import br.com.marejoias.identity.repository.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.cucumber.java.pt.Dado;
 import io.cucumber.java.pt.Então;
@@ -33,7 +34,7 @@ public class CustomerStepDefs {
     private ObjectMapper objectMapper;
 
     @Autowired
-    private CustomerRepository customerRepository;
+    private UserRepository userRepository;
 
     @Autowired
     private AddressRepository addressRepository;
@@ -45,16 +46,16 @@ public class CustomerStepDefs {
     @Dado("que existe um cliente com ID válido e nome {string}")
     public void que_existe_um_cliente_com_id_valido_e_nome(String nome) {
 
-        Customer customer = Customer.builder()
+        User user = User.builder()
                 .name(nome)
                 .email("atualizacao@teste.com")
                 .cpf("11122233344")
                 .passwordHash("senha123")
-                .role("CUSTOMER")
+                .role(Role.CUSTOMER)
                 .build();
 
-        customer = customerRepository.save(customer);
-        this.currentCustomerId = customer.getId();
+        user = userRepository.save(user);
+        this.currentCustomerId = user.getId();
     }
 
     @Quando("eu enviar um pedido PUT para alterar o nome para {string}")
@@ -75,14 +76,12 @@ public class CustomerStepDefs {
 
     @Dado("que o cliente {string} já possui {int} endereços cadastrados")
     public void que_o_cliente_ja_possui_enderecos_cadastrados(String nomeCliente, Integer qtdeEnderecos) {
-        customerRepository.findByCpf("99999999999").ifPresent(customerRepository::delete);
-
-        Customer customer = Customer.builder()
+        User user = User.builder()
                 .name(nomeCliente)
                 .email("maria@teste.com")
                 .cpf("99999999999")
                 .passwordHash("senha123")
-                .role("CUSTOMER")
+                .role(Role.CUSTOMER)
                 .build();
 
         for (int i = 0; i < qtdeEnderecos; i++) {
@@ -90,18 +89,18 @@ public class CustomerStepDefs {
                     .zipCode("00000-00" + i)
                     .street("Rua " + i)
                     .build();
-            customer.addAddress(address);
+            user.addAddress(address);
         }
 
-        customer = customerRepository.save(customer);
-        this.currentCustomerId = customer.getId();
+        user = userRepository.save(user);
+        this.currentCustomerId = user.getId();
     }
 
     @Quando("o sistema tentar adicionar um quarto endereço com CEP {string}")
     public void o_sistema_tentar_adicionar_um_quarto_endereco_com_cep(String cep) throws Exception {
         String jsonPayload = String.format("{\"zipCode\": \"%s\", \"street\": \"Rua Nova Teste\"}", cep);
 
-        // ATUALIZADO: Rota /me/addresses utilizando o e-mail maria@teste.com (simulado no 'user')
+        // Rota /me/addresses utilizando o e-mail maria@teste.com (simulado no 'user')
         resultActions = mockMvc.perform(post("/api/v1/customers/me/addresses")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(jsonPayload)

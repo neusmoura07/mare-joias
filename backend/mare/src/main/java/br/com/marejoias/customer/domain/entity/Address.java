@@ -1,5 +1,6 @@
 package br.com.marejoias.customer.domain.entity;
 
+import br.com.marejoias.identity.domain.entity.User;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -26,5 +27,5 @@ public class Address {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "user_id", nullable = false)
-    private Customer customer;
+    private User user;
 }

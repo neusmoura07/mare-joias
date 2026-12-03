@@ -10,9 +10,10 @@ import br.com.marejoias.checkout.domain.entity.Order;
 import br.com.marejoias.checkout.domain.entity.OrderStatus;
 import br.com.marejoias.checkout.repository.OrderRepository;
 import br.com.marejoias.customer.domain.entity.Address;
-import br.com.marejoias.customer.domain.entity.Customer;
 import br.com.marejoias.customer.repository.AddressRepository;
-import br.com.marejoias.customer.repository.CustomerRepository;
+import br.com.marejoias.identity.domain.entity.User;
+import br.com.marejoias.identity.domain.enums.Role;
+import br.com.marejoias.identity.repository.UserRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.cucumber.java.pt.Dado;
 import io.cucumber.java.pt.Então;
@@ -41,7 +42,7 @@ public class CheckoutApiStepDefs {
     private ObjectMapper objectMapper;
 
     @Autowired
-    private CustomerRepository customerRepository;
+    private UserRepository userRepository;
 
     @Autowired
     private AddressRepository addressRepository;
@@ -66,13 +67,13 @@ public class CheckoutApiStepDefs {
     @Dado("que estou autenticado na API como cliente")
     public void que_estou_autenticado_na_api_como_cliente() {
 
-        // 1. Criamos o Customer (que representa o utilizador logado)
-        Customer cliente = Customer.builder()
+        // 1. Criamos o User (que representa o utilizador logado)
+        User cliente = User.builder()
                 .name("Cliente da Silva")
                 .email("cliente_checkout@teste.com")
                 .cpf("77788899900")
                 .passwordHash("senha123")
-                .role("CUSTOMER")
+                .role(Role.CUSTOMER)
                 .build();
 
         // 2. Criamos o Address
@@ -85,7 +86,7 @@ public class CheckoutApiStepDefs {
         cliente.addAddress(endereco);
 
         // 4. Salvamos. O Cascade do JPA vai salvar o endereço junto!
-        cliente = customerRepository.save(cliente);
+        cliente = userRepository.save(cliente);
 
         this.currentUserId = cliente.getId();
         this.currentAddressId = cliente.getAddresses().get(0).getId();

@@ -5,6 +5,7 @@ import br.com.marejoias.identity.controller.dto.RegisterDTO;
 import br.com.marejoias.identity.domain.entity.User;
 import br.com.marejoias.identity.domain.enums.Role;
 import br.com.marejoias.identity.repository.UserRepository;
+import br.com.marejoias.identity.service.CpfProtectionService;
 import br.com.marejoias.identity.service.TokenService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.DisplayName;
@@ -34,6 +35,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc(addFilters = false) // Desligamos a segurança real para testar apenas o Controller
 class AuthControllerTest {
 
+    private static final String NORMALIZED_CPF = "12345678900";
+    private static final String CPF_HASH = "a".repeat(64);
+
     @Autowired
     private MockMvc mockMvc;
 
@@ -52,12 +56,22 @@ class AuthControllerTest {
     @MockBean
     private PasswordEncoder passwordEncoder;
 
+    @MockBean
+    private CpfProtectionService cpfProtectionService;
+
+    private void stubSuccessfulCpfProtection() {
+        Mockito.when(cpfProtectionService.normalize(anyString())).thenReturn(NORMALIZED_CPF);
+        Mockito.when(cpfProtectionService.blindIndex(NORMALIZED_CPF)).thenReturn(CPF_HASH);
+    }
+
     @Test
     @DisplayName("Deve retornar 201 Created quando o registo for bem sucedido")
     void shouldReturn201WhenRegistrationIsSuccessful() throws Exception {
         RegisterDTO registerDTO = new RegisterDTO("Teste", "teste@teste.com", "123456", "12345678900");
 
+        stubSuccessfulCpfProtection();
         Mockito.when(userRepository.findByEmail(anyString())).thenReturn(Optional.empty());
+        Mockito.when(userRepository.existsByCpfHash(CPF_HASH)).thenReturn(false);
         Mockito.when(passwordEncoder.encode(anyString())).thenReturn("hashedPassword");
 
         mockMvc.perform(post("/api/v1/auth/register")
@@ -67,7 +81,66 @@ class AuthControllerTest {
 
         ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
         Mockito.verify(userRepository, Mockito.times(1)).save(captor.capture());
-        assertEquals(Role.CUSTOMER, captor.getValue().getRole());
+        User savedUser = captor.getValue();
+        assertEquals(Role.CUSTOMER, savedUser.getRole());
+        assertEquals(NORMALIZED_CPF, savedUser.getCpf());
+        assertEquals(CPF_HASH, savedUser.getCpfHash());
+    }
+
+    @Test
+    @DisplayName("Deve normalizar CPF mascarado antes de verificar unicidade e salvar")
+    void shouldNormalizeMaskedCpfBeforeSaving() throws Exception {
+        RegisterDTO registerDTO = new RegisterDTO("Teste", "mascarado@teste.com", "123456", "123.456.789-00");
+
+        Mockito.when(cpfProtectionService.normalize("123.456.789-00")).thenReturn(NORMALIZED_CPF);
+        Mockito.when(cpfProtectionService.blindIndex(NORMALIZED_CPF)).thenReturn(CPF_HASH);
+        Mockito.when(userRepository.findByEmail(anyString())).thenReturn(Optional.empty());
+        Mockito.when(userRepository.existsByCpfHash(CPF_HASH)).thenReturn(false);
+        Mockito.when(passwordEncoder.encode(anyString())).thenReturn("hashedPassword");
+
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(registerDTO)))
+                .andExpect(status().isCreated());
+
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+        Mockito.verify(userRepository).save(captor.capture());
+        assertEquals(NORMALIZED_CPF, captor.getValue().getCpf());
+        assertEquals(CPF_HASH, captor.getValue().getCpfHash());
+    }
+
+    @Test
+    @DisplayName("Deve retornar 400 Bad Request quando o CPF não possuir 11 dígitos")
+    void shouldReturn400WhenCpfIsInvalid() throws Exception {
+        RegisterDTO registerDTO = new RegisterDTO("Teste", "cpf-invalido@teste.com", "123456", "123.456");
+
+        Mockito.when(cpfProtectionService.normalize("123.456")).thenReturn("123456");
+
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(registerDTO)))
+                .andExpect(status().isBadRequest());
+
+        Mockito.verify(userRepository, Mockito.never()).existsByCpfHash(anyString());
+        Mockito.verify(userRepository, Mockito.never()).save(any(User.class));
+    }
+
+    @Test
+    @DisplayName("Deve retornar 400 Bad Request quando o CPF já estiver registado")
+    void shouldReturn400WhenCpfAlreadyExists() throws Exception {
+        RegisterDTO registerDTO = new RegisterDTO("Teste", "cpf-duplicado@teste.com", "123456", "123.456.789-00");
+
+        Mockito.when(cpfProtectionService.normalize("123.456.789-00")).thenReturn(NORMALIZED_CPF);
+        Mockito.when(cpfProtectionService.blindIndex(NORMALIZED_CPF)).thenReturn(CPF_HASH);
+        Mockito.when(userRepository.findByEmail(anyString())).thenReturn(Optional.empty());
+        Mockito.when(userRepository.existsByCpfHash(CPF_HASH)).thenReturn(true);
+
+        mockMvc.perform(post("/api/v1/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(registerDTO)))
+                .andExpect(status().isBadRequest());
+
+        Mockito.verify(userRepository, Mockito.never()).save(any(User.class));
     }
 
     @Test
@@ -76,6 +149,7 @@ class AuthControllerTest {
         RegisterDTO registerDTO = new RegisterDTO("Teste", "duplicado@teste.com", "123456", "12345678900");
         User existingUser = new User();
 
+        Mockito.when(cpfProtectionService.normalize(anyString())).thenReturn(NORMALIZED_CPF);
         Mockito.when(userRepository.findByEmail("duplicado@teste.com")).thenReturn(Optional.of(existingUser));
 
         mockMvc.perform(post("/api/v1/auth/register")
@@ -99,7 +173,9 @@ class AuthControllerTest {
                 }
                 """;
 
+        stubSuccessfulCpfProtection();
         Mockito.when(userRepository.findByEmail(anyString())).thenReturn(Optional.empty());
+        Mockito.when(userRepository.existsByCpfHash(CPF_HASH)).thenReturn(false);
         Mockito.when(passwordEncoder.encode(anyString())).thenReturn("hashedPassword");
 
         mockMvc.perform(post("/api/v1/auth/register")
