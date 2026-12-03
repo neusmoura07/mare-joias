@@ -35,6 +35,8 @@ const Field = ({ label, ...props }: { label: string } & ComponentProps<typeof In
 
 const NEW_ADDRESS_OPTION = "new-address";
 
+const CHECKOUT_ERROR_FALLBACK = "Não foi possível iniciar o pagamento. Tente novamente.";
+
 function CheckoutPage() {
   const { items, subtotal, clearCart } = useCart();
   const [loading, setLoading] = useState(false);
@@ -139,7 +141,10 @@ function CheckoutPage() {
       // 3. Redireciona o cliente para o Checkout Pro do Mercado Pago
       window.location.href = paymentUrl;
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "Ocorreu um erro inesperado ao processar seu pedido.");
+      // `ApiHttpError` estende `Error`, então a mensagem devolvida pela API é preservada.
+      const message = err instanceof Error ? err.message.trim() : "";
+
+      setError(message.length > 0 ? message : CHECKOUT_ERROR_FALLBACK);
       setLoading(false); // Só desativa o loading se der erro (evita clique duplo durante o redirect)
     }
   };
@@ -169,7 +174,10 @@ function CheckoutPage() {
           </div>
 
           {error && (
-            <div className="mb-6 rounded-md border border-red-200 bg-red-50 p-4 font-medium text-red-600">
+            <div
+              role="alert"
+              className="mb-6 rounded-md border border-red-200 bg-red-50 p-4 font-medium text-red-600"
+            >
               <p>{error}</p>
               {needsLogin && (
                 <Link

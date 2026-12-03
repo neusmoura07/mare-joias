@@ -45,6 +45,8 @@ class MercadoPagoPaymentServiceTest {
         ReflectionTestUtils.setField(service, "successUrl", "https://loja/sucesso");
         ReflectionTestUtils.setField(service, "pendingUrl", "https://loja/pendente");
         ReflectionTestUtils.setField(service, "failureUrl", "https://loja/erro");
+        ReflectionTestUtils.setField(service, "accessToken", "APP_USR-real-token");
+        ReflectionTestUtils.setField(service, "simulated", false);
     }
 
     private Order order() {
@@ -108,7 +110,56 @@ class MercadoPagoPaymentServiceTest {
     }
 
     @Test
-    @DisplayName("Deve logar erro estruturado e lançar RuntimeException quando o Mercado Pago retornar MPApiException na criação")
+    @DisplayName("Deve simular a preferência no modo dev com token placeholder, sem chamar o SDK")
+    void shouldSimulatePaymentInDevMode() {
+        ReflectionTestUtils.setField(service, "simulated", true);
+        ReflectionTestUtils.setField(service, "accessToken",
+                MercadoPagoPaymentService.DEV_PLACEHOLDER_ACCESS_TOKEN);
+        Order order = order();
+
+        String url = service.createPaymentPreference(order, items());
+
+        assertEquals("DEV-PREF-" + ORDER_ID, order.getPaymentGatewayId());
+        assertTrue(url.startsWith("https://loja/sucesso?external_reference=" + ORDER_ID));
+        assertTrue(url.contains("&status=approved"));
+        assertTrue(url.contains("&payment_id=DEV-"));
+        assertFalse(service.createPreferenceCalled,
+                "O SDK do Mercado Pago não deve ser chamado no modo simulado");
+    }
+
+    @Test
+    @DisplayName("Não deve simular quando simulated=true mas o token for real")
+    void shouldNotSimulateWithRealToken() {
+        ReflectionTestUtils.setField(service, "simulated", true);
+        ReflectionTestUtils.setField(service, "accessToken", "APP_USR-real-token");
+        service.preferenceApiException = new MPApiException("erro da api",
+                new MPResponse(502, Map.of(), "corpo-com-segredo"));
+
+        IllegalStateException exception = assertThrows(IllegalStateException.class,
+                () -> service.createPaymentPreference(order(), items()));
+
+        assertEquals(MercadoPagoPaymentService.PAYMENT_UNAVAILABLE_MESSAGE, exception.getMessage());
+        assertTrue(service.createPreferenceCalled, "Com token real o SDK deve ser chamado");
+    }
+
+    @Test
+    @DisplayName("Não deve simular quando simulated=false mesmo com token placeholder")
+    void shouldNotSimulateWhenSimulationDisabled() {
+        ReflectionTestUtils.setField(service, "simulated", false);
+        ReflectionTestUtils.setField(service, "accessToken",
+                MercadoPagoPaymentService.DEV_PLACEHOLDER_ACCESS_TOKEN);
+        service.preferenceApiException = new MPApiException("erro da api",
+                new MPResponse(502, Map.of(), "corpo-com-segredo"));
+
+        IllegalStateException exception = assertThrows(IllegalStateException.class,
+                () -> service.createPaymentPreference(order(), items()));
+
+        assertEquals(MercadoPagoPaymentService.PAYMENT_UNAVAILABLE_MESSAGE, exception.getMessage());
+        assertTrue(service.createPreferenceCalled, "Com simulação desligada o SDK deve ser chamado");
+    }
+
+    @Test
+    @DisplayName("Deve logar erro estruturado e lançar IllegalStateException quando o Mercado Pago retornar MPApiException na criação")
     void shouldLogStructuredErrorWhenCreatePreferenceFailsWithApiException() {
         ListAppender<ILoggingEvent> appender = attachAppender();
         try {
@@ -116,10 +167,10 @@ class MercadoPagoPaymentServiceTest {
                     new MPResponse(502, Map.of(), "corpo-com-segredo"));
             service.preferenceApiException = apiException;
 
-            RuntimeException exception = assertThrows(RuntimeException.class,
+            IllegalStateException exception = assertThrows(IllegalStateException.class,
                     () -> service.createPaymentPreference(order(), items()));
 
-            assertEquals("Erro ao comunicar com o Mercado Pago", exception.getMessage());
+            assertEquals(MercadoPagoPaymentService.PAYMENT_UNAVAILABLE_MESSAGE, exception.getMessage());
             assertSame(apiException, exception.getCause());
 
             assertEquals(1, appender.list.size());
@@ -135,16 +186,16 @@ class MercadoPagoPaymentServiceTest {
     }
 
     @Test
-    @DisplayName("Deve logar e lançar RuntimeException em falha genérica de comunicação na criação")
+    @DisplayName("Deve logar e lançar IllegalStateException em falha genérica de comunicação na criação")
     void shouldLogErrorWhenCreatePreferenceFailsWithGenericException() {
         ListAppender<ILoggingEvent> appender = attachAppender();
         try {
             service.genericException = new MPException("falha de rede");
 
-            RuntimeException exception = assertThrows(RuntimeException.class,
+            IllegalStateException exception = assertThrows(IllegalStateException.class,
                     () -> service.createPaymentPreference(order(), items()));
 
-            assertEquals("Erro ao comunicar com o Mercado Pago", exception.getMessage());
+            assertEquals(MercadoPagoPaymentService.PAYMENT_UNAVAILABLE_MESSAGE, exception.getMessage());
             assertEquals(1, appender.list.size());
             assertTrue(appender.list.get(0).getFormattedMessage().contains(ORDER_ID.toString()));
         } finally {
@@ -231,9 +282,11 @@ class MercadoPagoPaymentServiceTest {
         private MPApiException preferenceApiException;
         private MPApiException paymentApiException;
         private MPException genericException;
+        private boolean createPreferenceCalled;
 
         @Override
         protected Preference createPreference(PreferenceRequest preferenceRequest) throws MPException, MPApiException {
+            createPreferenceCalled = true;
             if (preferenceApiException != null) {
                 throw preferenceApiException;
             }

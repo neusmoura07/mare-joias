@@ -14,10 +14,13 @@ import br.com.marejoias.customer.repository.AddressRepository;
 import br.com.marejoias.identity.domain.entity.User;
 import br.com.marejoias.identity.domain.enums.Role;
 import br.com.marejoias.identity.repository.UserRepository;
+import br.com.marejoias.payment.service.MercadoPagoPaymentService;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import io.cucumber.java.Before;
 import io.cucumber.java.pt.Dado;
 import io.cucumber.java.pt.Então;
 import io.cucumber.java.pt.Quando;
+import org.mockito.Mockito;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
@@ -27,6 +30,8 @@ import org.springframework.test.web.servlet.ResultActions;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -59,10 +64,18 @@ public class CheckoutApiStepDefs {
     @Autowired
     private OrderRepository orderRepository;
 
+    @Autowired
+    private MercadoPagoPaymentService mercadoPagoPaymentService;
+
     private ResultActions resultActions;
     private UUID currentUserId;
     private UUID currentAddressId;
     private UUID currentSizeId;
+
+    @Before
+    public void resetPaymentGatewayMock() {
+        Mockito.reset(mercadoPagoPaymentService);
+    }
 
     @Dado("que estou autenticado na API como cliente")
     public void que_estou_autenticado_na_api_como_cliente() {
@@ -122,6 +135,13 @@ public class CheckoutApiStepDefs {
         productSize = productSizeRepository.save(productSize);
 
         this.currentSizeId = productSize.getId();
+    }
+
+    @Dado("o gateway de pagamento está indisponível")
+    public void o_gateway_de_pagamento_esta_indisponivel() {
+        when(mercadoPagoPaymentService.createPaymentPreference(any(Order.class), any()))
+                .thenThrow(new IllegalStateException(
+                        "Não foi possível iniciar o pagamento no momento. Tente novamente."));
     }
 
     @Quando("eu enviar um POST de checkout comprando {int} unidades da {string} tamanho {string}")
