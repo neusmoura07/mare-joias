@@ -1,0 +1,257 @@
+package br.com.marejoias.payment.service;
+
+import br.com.marejoias.checkout.domain.entity.Order;
+import br.com.marejoias.checkout.domain.entity.OrderItem;
+import br.com.marejoias.checkout.domain.entity.OrderStatus;
+import br.com.marejoias.payment.controller.dto.MercadoPagoPaymentDetails;
+import ch.qos.logback.classic.Level;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import com.mercadopago.client.preference.PreferenceRequest;
+import com.mercadopago.exceptions.MPApiException;
+import com.mercadopago.exceptions.MPException;
+import com.mercadopago.net.MPResponse;
+import com.mercadopago.resources.payment.Payment;
+import com.mercadopago.resources.preference.Preference;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.slf4j.LoggerFactory;
+import org.springframework.test.util.ReflectionTestUtils;
+
+import java.math.BigDecimal;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
+
+class MercadoPagoPaymentServiceTest {
+
+    private static final UUID ORDER_ID = UUID.fromString("11111111-1111-1111-1111-111111111111");
+    private static final Long PAYMENT_ID = 987654321L;
+    private static final String PREFERENCE_URL = "https://www.mercadopago.com.br/checkout/v1/redirect?pref_id=1";
+
+    private TestableMercadoPagoPaymentService service;
+
+    @BeforeEach
+    void setUp() {
+        service = new TestableMercadoPagoPaymentService();
+        ReflectionTestUtils.setField(service, "successUrl", "https://loja/sucesso");
+        ReflectionTestUtils.setField(service, "pendingUrl", "https://loja/pendente");
+        ReflectionTestUtils.setField(service, "failureUrl", "https://loja/erro");
+    }
+
+    private Order order() {
+        return Order.builder()
+                .id(ORDER_ID)
+                .status(OrderStatus.PENDING)
+                .totalAmountCents(10000)
+                .shippingFeeCents(0)
+                .build();
+    }
+
+    private List<OrderItem> items() {
+        return List.of(OrderItem.builder()
+                .id(UUID.randomUUID())
+                .productNameSnapshot("Anel de Prata")
+                .size("18")
+                .quantity(2)
+                .unitPriceCentsSnapshot(5000)
+                .build());
+    }
+
+    private ListAppender<ILoggingEvent> attachAppender() {
+        Logger logger = (Logger) LoggerFactory.getLogger(MercadoPagoPaymentService.class);
+        ListAppender<ILoggingEvent> appender = new ListAppender<>();
+        appender.start();
+        logger.addAppender(appender);
+        return appender;
+    }
+
+    private void detachAppender(ListAppender<ILoggingEvent> appender) {
+        Logger logger = (Logger) LoggerFactory.getLogger(MercadoPagoPaymentService.class);
+        logger.detachAppender(appender);
+    }
+
+    @Test
+    @DisplayName("Não deve usar System.out, System.err ou printStackTrace no serviço")
+    void shouldNotUseSystemOutOrPrintStackTrace() throws Exception {
+        String source = Files.readString(
+                Path.of("src/main/java/br/com/marejoias/payment/service/MercadoPagoPaymentService.java"));
+
+        assertFalse(source.contains("System.out"), "O serviço não deve usar System.out");
+        assertFalse(source.contains("System.err"), "O serviço não deve usar System.err");
+        assertFalse(source.contains("printStackTrace"), "O serviço não deve usar printStackTrace");
+        assertTrue(source.contains("LoggerFactory.getLogger(MercadoPagoPaymentService.class)"),
+                "O serviço deve usar logger SLF4J estruturado");
+    }
+
+    @Test
+    @DisplayName("Deve criar preferência com sucesso e preencher o paymentGatewayId do pedido")
+    void shouldCreatePaymentPreferenceSuccessfully() {
+        Order order = order();
+        Preference preference = mock(Preference.class);
+        when(preference.getId()).thenReturn("pref-123");
+        when(preference.getInitPoint()).thenReturn(PREFERENCE_URL);
+        service.preference = preference;
+
+        String url = service.createPaymentPreference(order, items());
+
+        assertEquals(PREFERENCE_URL, url);
+        assertEquals("pref-123", order.getPaymentGatewayId());
+    }
+
+    @Test
+    @DisplayName("Deve logar erro estruturado e lançar RuntimeException quando o Mercado Pago retornar MPApiException na criação")
+    void shouldLogStructuredErrorWhenCreatePreferenceFailsWithApiException() {
+        ListAppender<ILoggingEvent> appender = attachAppender();
+        try {
+            MPApiException apiException = new MPApiException("erro da api",
+                    new MPResponse(502, Map.of(), "corpo-com-segredo"));
+            service.preferenceApiException = apiException;
+
+            RuntimeException exception = assertThrows(RuntimeException.class,
+                    () -> service.createPaymentPreference(order(), items()));
+
+            assertEquals("Erro ao comunicar com o Mercado Pago", exception.getMessage());
+            assertSame(apiException, exception.getCause());
+
+            assertEquals(1, appender.list.size());
+            ILoggingEvent event = appender.list.get(0);
+            assertEquals(Level.ERROR, event.getLevel());
+            assertTrue(event.getFormattedMessage().contains(ORDER_ID.toString()));
+            assertTrue(event.getFormattedMessage().contains("502"));
+            assertFalse(event.getFormattedMessage().contains("corpo-com-segredo"),
+                    "O conteúdo bruto da resposta não deve ser logado");
+        } finally {
+            detachAppender(appender);
+        }
+    }
+
+    @Test
+    @DisplayName("Deve logar e lançar RuntimeException em falha genérica de comunicação na criação")
+    void shouldLogErrorWhenCreatePreferenceFailsWithGenericException() {
+        ListAppender<ILoggingEvent> appender = attachAppender();
+        try {
+            service.genericException = new MPException("falha de rede");
+
+            RuntimeException exception = assertThrows(RuntimeException.class,
+                    () -> service.createPaymentPreference(order(), items()));
+
+            assertEquals("Erro ao comunicar com o Mercado Pago", exception.getMessage());
+            assertEquals(1, appender.list.size());
+            assertTrue(appender.list.get(0).getFormattedMessage().contains(ORDER_ID.toString()));
+        } finally {
+            detachAppender(appender);
+        }
+    }
+
+    @Test
+    @DisplayName("Deve consultar detalhes do pagamento com sucesso")
+    void shouldGetPaymentDetailsSuccessfully() {
+        Payment payment = mock(Payment.class);
+        when(payment.getId()).thenReturn(PAYMENT_ID);
+        when(payment.getExternalReference()).thenReturn(ORDER_ID.toString());
+        when(payment.getStatus()).thenReturn("approved");
+        when(payment.getTransactionAmount()).thenReturn(new BigDecimal("100.00"));
+        when(payment.getCurrencyId()).thenReturn("BRL");
+        service.payment = payment;
+
+        MercadoPagoPaymentDetails details = service.getPaymentDetails(PAYMENT_ID);
+
+        assertEquals(String.valueOf(PAYMENT_ID), details.paymentId());
+        assertEquals(ORDER_ID, details.orderId());
+        assertEquals("approved", details.status());
+        assertEquals(new BigDecimal("100.00"), details.transactionAmount());
+        assertEquals("BRL", details.currencyId());
+    }
+
+    @Test
+    @DisplayName("Deve logar erro estruturado e lançar RuntimeException quando a consulta retornar MPApiException")
+    void shouldLogStructuredErrorWhenGetPaymentDetailsFailsWithApiException() {
+        ListAppender<ILoggingEvent> appender = attachAppender();
+        try {
+            MPApiException apiException = new MPApiException("erro da api",
+                    new MPResponse(500, Map.of(), "corpo-com-segredo"));
+            service.paymentApiException = apiException;
+
+            RuntimeException exception = assertThrows(RuntimeException.class,
+                    () -> service.getPaymentDetails(PAYMENT_ID));
+
+            assertEquals("Erro ao consultar o pagamento no Mercado Pago", exception.getMessage());
+            assertSame(apiException, exception.getCause());
+
+            assertEquals(1, appender.list.size());
+            ILoggingEvent event = appender.list.get(0);
+            assertEquals(Level.ERROR, event.getLevel());
+            assertTrue(event.getFormattedMessage().contains(String.valueOf(PAYMENT_ID)));
+            assertTrue(event.getFormattedMessage().contains("500"));
+            assertFalse(event.getFormattedMessage().contains("corpo-com-segredo"));
+        } finally {
+            detachAppender(appender);
+        }
+    }
+
+    @Test
+    @DisplayName("Deve rejeitar referência externa ausente ou malformada")
+    void shouldRejectInvalidExternalReference() {
+        Payment payment = mock(Payment.class);
+        when(payment.getExternalReference()).thenReturn(null);
+        service.payment = payment;
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> service.getPaymentDetails(PAYMENT_ID));
+
+        assertEquals("Referência externa do pagamento inválida", exception.getMessage());
+    }
+
+    @Test
+    @DisplayName("Deve rejeitar referência externa que não é UUID")
+    void shouldRejectMalformedExternalReference() {
+        Payment payment = mock(Payment.class);
+        when(payment.getExternalReference()).thenReturn("nao-e-um-uuid");
+        service.payment = payment;
+
+        IllegalArgumentException exception = assertThrows(IllegalArgumentException.class,
+                () -> service.getPaymentDetails(PAYMENT_ID));
+
+        assertEquals("Referência externa do pagamento inválida", exception.getMessage());
+    }
+
+    private static final class TestableMercadoPagoPaymentService extends MercadoPagoPaymentService {
+
+        private Preference preference;
+        private Payment payment;
+        private MPApiException preferenceApiException;
+        private MPApiException paymentApiException;
+        private MPException genericException;
+
+        @Override
+        protected Preference createPreference(PreferenceRequest preferenceRequest) throws MPException, MPApiException {
+            if (preferenceApiException != null) {
+                throw preferenceApiException;
+            }
+            if (genericException != null) {
+                throw genericException;
+            }
+            return preference;
+        }
+
+        @Override
+        protected Payment fetchPayment(Long paymentId) throws MPException, MPApiException {
+            if (paymentApiException != null) {
+                throw paymentApiException;
+            }
+            if (genericException != null) {
+                throw genericException;
+            }
+            return payment;
+        }
+    }
+}

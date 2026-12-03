@@ -10,9 +10,12 @@ import org.springframework.core.Ordered;
 public class RateLimitConfig {
 
     @Bean
-    public FilterRegistrationBean<RateLimitFilter> rateLimitFilter(RateLimitService rateLimitService, ObjectMapper objectMapper) {
+    public FilterRegistrationBean<RateLimitFilter> rateLimitFilter(
+            RateLimitService rateLimitService,
+            ClientIpResolver clientIpResolver,
+            ObjectMapper objectMapper) {
         FilterRegistrationBean<RateLimitFilter> registration =
-                new FilterRegistrationBean<>(new RateLimitFilter(rateLimitService, objectMapper));
+                new FilterRegistrationBean<>(new RateLimitFilter(rateLimitService, clientIpResolver, objectMapper));
         registration.addUrlPatterns("/api/*");
         registration.setOrder(Ordered.HIGHEST_PRECEDENCE);
         return registration;

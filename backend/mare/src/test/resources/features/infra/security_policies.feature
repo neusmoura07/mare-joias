@@ -19,6 +19,13 @@ Funcionalidade: Políticas de Segurança de Rede (CORS e Rate Limit)
     Então o sistema deve interceptar e recusar a requisição
     E retornar o status HTTP 429 Too Many Requests
 
+  Cenário: Não permitir que X-Forwarded-For forjado burle o Rate Limit
+    Dado que o limite de taxa de requisições da API é configurado para 1 por minuto por IP
+    Quando o cliente enviar uma requisição GET para "/api/v1/products" com o cabeçalho "X-Forwarded-For" igual a "203.0.113.10"
+    Então a API de segurança deve retornar o status HTTP 200
+    Quando o cliente enviar uma requisição GET para "/api/v1/products" com o cabeçalho "X-Forwarded-For" igual a "203.0.113.11"
+    Então a API de segurança deve retornar o status HTTP 429
+
   Cenário: Não criar utilizador administrador de desenvolvimento fora do perfil dev
     Dado que a aplicação está em execução com o perfil de testes
     Então o utilizador "admin@marejoias.com" não deve existir na base de dados

@@ -8,8 +8,12 @@ import com.mercadopago.client.preference.PreferenceBackUrlsRequest;
 import com.mercadopago.client.preference.PreferenceClient;
 import com.mercadopago.client.preference.PreferenceItemRequest;
 import com.mercadopago.client.preference.PreferenceRequest;
+import com.mercadopago.exceptions.MPApiException;
+import com.mercadopago.exceptions.MPException;
 import com.mercadopago.resources.payment.Payment;
 import com.mercadopago.resources.preference.Preference;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
@@ -19,6 +23,8 @@ import java.util.UUID;
 
 @Service
 public class MercadoPagoPaymentService {
+
+    private static final Logger log = LoggerFactory.getLogger(MercadoPagoPaymentService.class);
 
     @Value("${mercadopago.back-urls.success}")
     private String successUrl;
@@ -57,26 +63,26 @@ public class MercadoPagoPaymentService {
                 .build();
 
         try {
-            PreferenceClient client = new PreferenceClient();
-            Preference preference = client.create(preferenceRequest);
+            Preference preference = createPreference(preferenceRequest);
             order.setPaymentGatewayId(preference.getId());
             return preference.getInitPoint();
 
-        } catch (com.mercadopago.exceptions.MPApiException e) {
-            // ISSO VAI IMPRIMIR O ERRO EXATO DO MERCADO PAGO NO CONSOLE!
-            System.out.println("========== ERRO MERCADO PAGO ==========");
-            System.out.println(e.getApiResponse().getContent());
-            System.out.println("=======================================");
+        } catch (MPApiException e) {
+            // Nunca logar o conteúdo bruto da resposta nem o access-token: pode conter PII.
+            log.error("Falha ao criar preferência de pagamento no Mercado Pago. orderId={} statusCode={} message={}",
+                    order.getId(), e.getStatusCode(), e.getMessage());
             throw new RuntimeException("Erro ao comunicar com o Mercado Pago", e);
 
         } catch (Exception e) {
+            log.error("Erro inesperado ao criar preferência de pagamento no Mercado Pago. orderId={}",
+                    order.getId(), e);
             throw new RuntimeException("Erro ao comunicar com o Mercado Pago", e);
         }
     }
 
     public MercadoPagoPaymentDetails getPaymentDetails(Long paymentId) {
         try {
-            Payment payment = new PaymentClient().get(paymentId);
+            Payment payment = fetchPayment(paymentId);
 
             String externalReference = payment.getExternalReference();
             if (externalReference == null || externalReference.isBlank()) {
@@ -98,8 +104,28 @@ public class MercadoPagoPaymentService {
                     payment.getCurrencyId()
             );
 
-        } catch (com.mercadopago.exceptions.MPException | com.mercadopago.exceptions.MPApiException e) {
+        } catch (MPApiException e) {
+            log.error("Falha ao consultar pagamento no Mercado Pago. paymentId={} statusCode={} message={}",
+                    paymentId, e.getStatusCode(), e.getMessage());
+            throw new RuntimeException("Erro ao consultar o pagamento no Mercado Pago", e);
+
+        } catch (MPException e) {
+            log.error("Erro de comunicação ao consultar pagamento no Mercado Pago. paymentId={}", paymentId, e);
             throw new RuntimeException("Erro ao consultar o pagamento no Mercado Pago", e);
         }
+    }
+
+    /**
+     * Ponto de extensão para testes: criação da preferência no SDK.
+     */
+    protected Preference createPreference(PreferenceRequest preferenceRequest) throws MPException, MPApiException {
+        return new PreferenceClient().create(preferenceRequest);
+    }
+
+    /**
+     * Ponto de extensão para testes: consulta do pagamento no SDK.
+     */
+    protected Payment fetchPayment(Long paymentId) throws MPException, MPApiException {
+        return new PaymentClient().get(paymentId);
     }
 }

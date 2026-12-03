@@ -34,6 +34,7 @@ public class ProductService {
     private final ProductSizeRepository productSizeRepository;
 
     private final ImageStorageService imageStorageService;
+    private final ImageUploadValidator imageUploadValidator;
 
     /**
      * Busca os produtos de forma paginada.
@@ -186,6 +187,8 @@ public class ProductService {
     public void uploadProductImage(UUID productId, MultipartFile file) {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new IllegalArgumentException("Produto não encontrado para atualização de imagem"));
+
+        imageUploadValidator.validate(file);
 
         String imageUrl = imageStorageService.uploadImage(file);
 
