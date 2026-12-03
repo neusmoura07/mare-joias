@@ -201,20 +201,20 @@ function CatalogPage() {
     if (busca) nextSearch.busca = busca;
     if (next.length > 0) nextSearch.categoria = next.join(",");
 
-    navigate({ to: "/catalogo", search: nextSearch });
+    navigate({ to: "/catalogo", search: nextSearch, resetScroll: false });
   };
 
   const clearAllFilters = () => {
     setMaxPriceCents(MAX_PRICE_CENTS);
     setSort("featured");
-    navigate({ to: "/catalogo", search: {} });
+    navigate({ to: "/catalogo", search: {}, resetScroll: false });
   };
 
   const clearSearch = () => {
     const nextSearch: CatalogoSearch = {};
     if (categoria) nextSearch.categoria = categoria;
 
-    navigate({ to: "/catalogo", search: nextSearch });
+    navigate({ to: "/catalogo", search: nextSearch, resetScroll: false });
   };
 
   const hasActiveFilters =

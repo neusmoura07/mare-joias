@@ -261,6 +261,7 @@ describe("CatalogPage — filtros e ordenação", () => {
     expect(navigateMock).toHaveBeenCalledWith({
       to: "/catalogo",
       search: { categoria: "aneis" },
+      resetScroll: false,
     });
   });
 
@@ -320,7 +321,7 @@ describe("CatalogPage — filtros e ordenação", () => {
     expect(await screen.findByText("Anel Lua")).toBeInTheDocument();
   });
 
-  it("limpa busca e filtros via navegação", async () => {
+  it("limpa busca e filtros via navegação sem resetar o scroll", async () => {
     searchState.current = { busca: "lua", categoria: "aneis" };
     fetchMock.mockResolvedValueOnce(pageResponse([anel]));
 
@@ -330,6 +331,44 @@ describe("CatalogPage — filtros e ordenação", () => {
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "Limpar filtros" }));
 
-    expect(navigateMock).toHaveBeenCalledWith({ to: "/catalogo", search: {} });
+    expect(navigateMock).toHaveBeenCalledWith({
+      to: "/catalogo",
+      search: {},
+      resetScroll: false,
+    });
+  });
+
+  it("remove uma categoria sem resetar o scroll", async () => {
+    searchState.current = { busca: "lua", categoria: "aneis" };
+    fetchMock.mockResolvedValueOnce(pageResponse([anel]));
+
+    render(createElement(CatalogPage));
+    await screen.findByText("Anel Lua");
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("checkbox", { name: "Anéis" }));
+
+    expect(navigateMock).toHaveBeenCalledWith({
+      to: "/catalogo",
+      search: { busca: "lua" },
+      resetScroll: false,
+    });
+  });
+
+  it("limpa apenas a busca sem resetar o scroll", async () => {
+    searchState.current = { busca: "lua", categoria: "aneis" };
+    fetchMock.mockResolvedValueOnce(pageResponse([anel]));
+
+    render(createElement(CatalogPage));
+    await screen.findByText("Anel Lua");
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Limpar busca" }));
+
+    expect(navigateMock).toHaveBeenCalledWith({
+      to: "/catalogo",
+      search: { categoria: "aneis" },
+      resetScroll: false,
+    });
   });
 });
