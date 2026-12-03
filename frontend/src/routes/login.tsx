@@ -1,11 +1,27 @@
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { sanitizeRedirectPath, setStoredToken } from "@/lib/auth";
 import { ApiHttpError, loginUser } from "@/services/api";
+
+const INVALID_CREDENTIALS_MESSAGE =
+  "E-mail ou senha inválidos. Verifique seus dados e tente novamente.";
+
+const GENERIC_LOGIN_ERROR_MESSAGE = "Não foi possível entrar. Tente novamente.";
+
+/** Status de autenticação inválida devolvidos pelo backend/Spring Security. */
+const CREDENTIALS_ERROR_STATUSES = new Set([400, 401, 403]);
 
 export type LoginSearch = {
   redirect?: string | undefined;
@@ -44,8 +60,10 @@ export const Route = createFileRoute("/login")({
 function LoginPage() {
   const { redirect: redirectParam, cadastrado } = Route.useSearch();
   const router = useRouter();
+  const emailInputRef = useRef<HTMLInputElement>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [credentialsErrorOpen, setCredentialsErrorOpen] = useState(false);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -63,10 +81,11 @@ function LoginPage() {
       // Navegação com caminho sanitizado (string dinâmica) sem furar a tipagem do router.
       router.history.push(sanitizeRedirectPath(redirectParam));
     } catch (err: unknown) {
-      if (err instanceof ApiHttpError && (err.status === 401 || err.status === 400)) {
-        setError("E-mail ou senha inválidos. Verifique seus dados e tente novamente.");
+      if (err instanceof ApiHttpError && CREDENTIALS_ERROR_STATUSES.has(err.status)) {
+        // Nunca expõe a mensagem técnica do backend ("Access Denied" etc.).
+        setCredentialsErrorOpen(true);
       } else {
-        setError(err instanceof Error ? err.message : "Não foi possível entrar. Tente novamente.");
+        setError(GENERIC_LOGIN_ERROR_MESSAGE);
       }
 
       setLoading(false);
@@ -101,6 +120,7 @@ function LoginPage() {
           <div className="space-y-2">
             <Label htmlFor="email">E-mail</Label>
             <Input
+              ref={emailInputRef}
               id="email"
               name="email"
               type="email"
@@ -144,6 +164,25 @@ function LoginPage() {
             Continuar sem entrar
           </Link>
         </p>
+
+        <Dialog open={credentialsErrorOpen} onOpenChange={setCredentialsErrorOpen}>
+          <DialogContent
+            onCloseAutoFocus={(event) => {
+              event.preventDefault();
+              emailInputRef.current?.focus();
+            }}
+          >
+            <DialogHeader>
+              <DialogTitle className="font-serif text-2xl">Não foi possível entrar</DialogTitle>
+              <DialogDescription>{INVALID_CREDENTIALS_MESSAGE}</DialogDescription>
+            </DialogHeader>
+            <DialogFooter>
+              <Button type="button" onClick={() => setCredentialsErrorOpen(false)}>
+                Tentar novamente
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
       </div>
     </main>
   );

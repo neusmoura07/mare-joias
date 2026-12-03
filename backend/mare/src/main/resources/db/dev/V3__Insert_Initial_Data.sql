@@ -8,7 +8,7 @@ VALUES (
            '00000000-0000-0000-0000-000000000000',
            'Admin MARÉ',
            'admin@marejoias.com',
-           '$2a$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjQsGbnH2K',
+           '$2a$10$jdofrTQQdbEHDK9IP0niKumjb5GAdueEk0u/RGCJjj0MkNdEAy7aO',
            'ADMIN',
            CURRENT_TIMESTAMP
        );
