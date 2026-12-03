@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-router";
 
 import { Button } from "@/components/ui/button";
+import { Spinner } from "@/components/ui/spinner";
 import { clearStoredToken, getAuthSession } from "@/lib/auth";
 import { formatCurrency } from "@/lib/format";
 import { ApiHttpError, getMyOrders, type OrderDto } from "@/services/api";
@@ -142,7 +143,9 @@ function MinhaContaPage() {
         <h2 className="mt-12 font-serif text-3xl">Meus pedidos</h2>
 
         {loading && (
-          <p className="mt-6 text-sm text-muted-foreground">A carregar seus pedidos...</p>
+          <div className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">
+            <Spinner size="md" /> A carregar seus pedidos...
+          </div>
         )}
 
         {!loading && error && (

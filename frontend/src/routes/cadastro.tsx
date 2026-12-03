@@ -4,6 +4,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Spinner } from "@/components/ui/spinner";
 import { ApiHttpError, registerUser } from "@/services/api";
 
 export const Route = createFileRoute("/cadastro")({
@@ -134,7 +135,13 @@ function CadastroPage() {
           </div>
 
           <Button type="submit" size="lg" className="w-full" disabled={loading}>
-            {loading ? "Criando conta..." : "Criar conta"}
+            {loading ? (
+              <>
+                <Spinner size="sm" className="text-primary-foreground" /> Criando conta...
+              </>
+            ) : (
+              "Criar conta"
+            )}
           </Button>
         </form>
 

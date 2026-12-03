@@ -1,6 +1,6 @@
 import { useState, type ComponentProps, type FormEvent } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ShieldCheck, LoaderCircle, LockKeyhole, ExternalLink } from "lucide-react";
+import { ShieldCheck, LockKeyhole, ExternalLink } from "lucide-react";
 import { useCart } from "@/contexts/cart-context";
 import { formatCurrency } from "@/lib/format";
 import { getAuthSession } from "@/lib/auth";
@@ -8,6 +8,7 @@ import { createCustomerAddress, createCheckoutSession } from "@/services/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Spinner } from "@/components/ui/spinner";
 
 export const Route = createFileRoute("/checkout")({
   head: () => ({
@@ -198,7 +199,7 @@ function CheckoutPage() {
             >
               {loading ? (
                 <>
-                  <LoaderCircle className="mr-2 animate-spin" /> Redirecionando...
+                  <Spinner size="sm" className="text-black" /> Redirecionando...
                 </>
               ) : (
                 <>

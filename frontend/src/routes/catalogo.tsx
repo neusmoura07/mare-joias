@@ -11,6 +11,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { formatCurrency } from "@/lib/format";
 import { ApiHttpError } from "@/lib/http";
+import { Spinner } from "@/components/ui/spinner";
 
 const CATEGORIES = [
   { label: "Anéis", slug: "aneis" },
@@ -232,8 +233,9 @@ function CatalogPage() {
 
   if (isLoading && !hasLoaded) {
     return (
-      <div className="flex h-screen items-center justify-center font-serif text-2xl text-gold">
-        A carregar a coleção MARÉ...
+      <div className="flex h-screen flex-col items-center justify-center gap-4 font-serif text-2xl text-gold">
+        <Spinner size="lg" />
+        <p>A carregar a coleção MARÉ...</p>
       </div>
     );
   }
@@ -325,9 +327,10 @@ function CatalogPage() {
         )}
 
         {isLoading && (
-          <p className="mb-4 text-xs uppercase tracking-widest text-muted-foreground">
-            A atualizar a coleção...
-          </p>
+          <div className="mb-4 flex items-center gap-2 text-xs uppercase tracking-widest text-muted-foreground">
+            <Spinner size="sm" />
+            <span>A atualizar a coleção...</span>
+          </div>
         )}
 
         <div className="grid gap-10 lg:grid-cols-[220px_1fr]">
