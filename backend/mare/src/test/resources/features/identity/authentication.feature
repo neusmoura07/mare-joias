@@ -25,6 +25,11 @@ Funcionalidade: Autenticação e Registo de Utilizadores
     Então a resposta deve ter o status 200
     E o corpo da resposta deve conter o campo "token" preenchido
 
+  Cenário: Login com credenciais inválidas é rejeitado
+    Dado que já existe um utilizador com o email "login@teste.com" e senha "senha123" na base de dados
+    Quando eu envio um pedido POST para "/api/v1/auth/login" com o email "login@teste.com" e senha "senha-errada"
+    Então a resposta deve ter o status 403
+
   Cenário: CPF é persistido cifrado com blind index após o registo
     Dado que eu tenho os seguintes dados de registo:
       | name | email           | password | cpf            |
