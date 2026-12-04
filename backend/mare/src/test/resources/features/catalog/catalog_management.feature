@@ -29,3 +29,35 @@ Funcionalidade: Gestão de Catálogo e Montra de Produtos
     Então o sistema deve retornar o status HTTP 201 Created
     E a resposta do produto criado deve conter os campos resumidos
     E a resposta do produto criado não deve expor o objeto "category" aninhado
+
+  Cenário: Listagem pública de apenas categorias ativas
+    Dado que existe uma categoria ativa com nome "Anéis" e slug "aneis-publico"
+    Dado que existe uma categoria inativa com nome "Colares" e slug "colares-inativo"
+    Quando um visitante aceder à listagem pública de categorias
+    Então retornar o status HTTP 200 OK
+    E a lista de categorias deve conter apenas a categoria "Anéis"
+
+  Cenário: Administrador lista todas as categorias, incluindo as inativas
+    Dado que estou autenticado na API como administrador do catálogo
+    Dado que existe uma categoria ativa com nome "Anéis" e slug "aneis-admin"
+    Dado que existe uma categoria inativa com nome "Colares" e slug "colares-admin"
+    Quando eu listar todas as categorias como administrador
+    Então retornar o status HTTP 200 OK
+    E a lista de categorias deve conter a categoria inativa "Colares"
+
+  Cenário: Administrador desativa e reativa uma categoria
+    Dado que estou autenticado na API como administrador do catálogo
+    Dado que existe uma categoria ativa com nome "Brincos" e slug "brincos-admin"
+    Quando eu desativar a categoria criada
+    Então retornar o status HTTP 204 No Content
+    E a categoria criada deve estar inativa
+    Quando eu reativar a categoria criada
+    Então retornar o status HTTP 204 No Content
+    E a categoria criada deve estar ativa
+
+  Cenário: Bloqueio de desativação de categoria por cliente comum
+    Dado que estou autenticado como um cliente comum CUSTOMER
+    Dado que existe uma categoria ativa com nome "Pulseiras" e slug "pulseiras-idor"
+    Quando eu tentar desativar a categoria criada
+    Então o sistema deve recusar a operação
+    E retornar o status HTTP 403 Forbidden

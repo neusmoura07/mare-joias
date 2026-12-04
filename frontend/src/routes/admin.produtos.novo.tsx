@@ -1,7 +1,8 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { httpPost } from '@/lib/http'
 import { LoadingOverlay } from '@/components/ui/spinner'
+import { getCategories, type CategoryDto } from '@/services/categoryService'
 
 export const Route = createFileRoute('/admin/produtos/novo')({
   component: NovoProdutoAdmin,
@@ -9,9 +10,12 @@ export const Route = createFileRoute('/admin/produtos/novo')({
 
 function NovoProdutoAdmin() {
   const navigate = useNavigate() // Adicionado para controlar o redirecionamento
-  
+
+  const [categories, setCategories] = useState<CategoryDto[]>([])
+  const [categoriesError, setCategoriesError] = useState('')
+
   const [formData, setFormData] = useState({
-    categoryId: '11111111-1111-1111-1111-111111111111', // Categoria Anéis por defeito
+    categoryId: '',
     sku: '',
     name: '',
     slug: '',
@@ -24,6 +28,35 @@ function NovoProdutoAdmin() {
 
   const [status, setStatus] = useState('')
   const [saving, setSaving] = useState(false)
+
+  // Popula o seletor com as categorias ativas vindas da API.
+  useEffect(() => {
+    let cancelled = false
+
+    const loadCategories = async () => {
+      try {
+        const data = await getCategories()
+        if (cancelled) return
+
+        setCategories(data)
+        setFormData((prev) =>
+          prev.categoryId || data.length === 0 ? prev : { ...prev, categoryId: data[0]!.id }
+        )
+      } catch (error) {
+        if (!cancelled) {
+          setCategoriesError(
+            error instanceof Error ? error.message : 'Não foi possível carregar as categorias.'
+          )
+        }
+      }
+    }
+
+    void loadCategories()
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target
@@ -85,11 +118,19 @@ function NovoProdutoAdmin() {
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700">Categoria</label>
-            <select name="categoryId" value={formData.categoryId} onChange={handleChange} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm border p-2">
-              <option value="11111111-1111-1111-1111-111111111111">Anéis</option>
-              <option value="22222222-2222-2222-2222-222222222222">Colares</option>
-              <option value="33333333-3333-3333-3333-333333333333">Brincos</option>
+            <select required name="categoryId" value={formData.categoryId} onChange={handleChange} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm border p-2">
+              {categories.length === 0 && (
+                <option value="">
+                  {categoriesError ? 'Erro ao carregar categorias' : 'A carregar categorias...'}
+                </option>
+              )}
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                </option>
+              ))}
             </select>
+            {categoriesError && <p className="mt-1 text-xs text-red-600">{categoriesError}</p>}
           </div>
         </div>
 

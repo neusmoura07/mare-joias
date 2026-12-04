@@ -1,10 +1,11 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
-import { ProductInfoForm } from '../components/admin/ProductInfoForm'
 import { ProductImageUpload } from '../components/admin/ProductImageUpload'
 import { ProductSizesManager } from '../components/admin/ProductSizesManager'
 import { httpGet, httpPut } from '@/lib/http'
 import { LoadingOverlay } from '@/components/ui/spinner'
+import { getStoredToken } from '@/lib/auth'
+import { getAdminCategories, type CategoryDto } from '@/services/categoryService'
 import type { ProductSize } from '@/types/product'
 
 export const Route = createFileRoute('/admin/produtos/$id/editar')({
@@ -29,8 +30,10 @@ function EditarProdutoAdmin() {
   const [saving, setSaving] = useState(false)
   const [status, setStatus] = useState('')
   const [initialSizes, setInitialSizes] = useState<ProductSize[]>([])
+  const [categories, setCategories] = useState<CategoryDto[]>([])
+  const [categoriesError, setCategoriesError] = useState('')
   const [formData, setFormData] = useState({
-    categoryId: '11111111-1111-1111-1111-111111111111', 
+    categoryId: '',
     name: '',
     description: '',
     material: '',
@@ -65,7 +68,38 @@ function EditarProdutoAdmin() {
     fetchProduto()
   }, [id])
 
-  // 2. Manipuladores do Formulário Principal
+  // 2. Carregar categorias (inclui inativas para não perder a categoria atual do produto)
+  useEffect(() => {
+    let cancelled = false
+
+    const fetchCategories = async () => {
+      const token = getStoredToken()
+
+      if (!token) {
+        if (!cancelled) setCategoriesError('Sua sessão expirou. Faça login novamente.')
+        return
+      }
+
+      try {
+        const data = await getAdminCategories(token)
+        if (!cancelled) setCategories(data)
+      } catch (error) {
+        if (!cancelled) {
+          setCategoriesError(
+            error instanceof Error ? error.message : 'Não foi possível carregar as categorias.'
+          )
+        }
+      }
+    }
+
+    void fetchCategories()
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  // 3. Manipuladores do Formulário Principal
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target
     setFormData((prev) => ({
@@ -103,6 +137,9 @@ function EditarProdutoAdmin() {
     )
   }
 
+  const currentCategoryMissing =
+    formData.categoryId.length > 0 && !categories.some((category) => category.id === formData.categoryId)
+
   return (
     <div className="max-w-2xl mx-auto p-6 bg-white rounded-lg shadow-md mt-10 mb-10">
       <div className="flex justify-between items-center mb-6">
@@ -113,12 +150,60 @@ function EditarProdutoAdmin() {
       </div>
       
       {/* 1. Formulário de Informações Principais */}
-      <ProductInfoForm 
-        formData={formData} 
-        handleChange={handleChange} 
-        handleSubmit={handleSubmit} 
-        status={status} 
-      />
+      <form onSubmit={handleSubmit} className="space-y-6">
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-gray-700">Nome da Joia</label>
+            <input required type="text" name="name" value={formData.name} onChange={handleChange} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm border p-2" />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700">Categoria</label>
+            <select required name="categoryId" value={formData.categoryId} onChange={handleChange} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm border p-2">
+              {categories.length === 0 && !currentCategoryMissing && (
+                <option value="">
+                  {categoriesError ? 'Erro ao carregar categorias' : 'A carregar categorias...'}
+                </option>
+              )}
+              {currentCategoryMissing && (
+                <option value={formData.categoryId}>
+                  {categoriesError ? 'Categoria atual' : 'A carregar categorias...'}
+                </option>
+              )}
+              {categories.map((category) => (
+                <option key={category.id} value={category.id}>
+                  {category.name}
+                  {category.isActive ? '' : ' (inativa)'}
+                </option>
+              ))}
+            </select>
+            {categoriesError && <p className="mt-1 text-xs text-red-600">{categoriesError}</p>}
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-gray-700">Descrição</label>
+            <textarea required name="description" value={formData.description} onChange={handleChange} rows={3} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm border p-2" />
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Preço (em cêntimos)</label>
+              <input required type="number" name="priceCents" value={formData.priceCents} onChange={handleChange} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm border p-2" />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-gray-700">Material</label>
+              <input required type="text" name="material" value={formData.material} onChange={handleChange} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm border p-2" />
+            </div>
+          </div>
+        </div>
+
+        <div className="pt-4 border-t border-slate-200">
+          <button type="submit" className="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-slate-900">
+            Salvar Alterações da Joia
+          </button>
+          {status && <p className="mt-4 text-center font-medium text-red-500">{status}</p>}
+        </div>
+      </form>
 
       {/* 2. Componente Isolado de Imagem */}
       <ProductImageUpload 

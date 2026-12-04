@@ -18,6 +18,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as MinhaContaRouteImport } from './routes/minha-conta'
 import { Route as PedidoConfirmadoRouteImport } from './routes/pedido-confirmado'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
+import { Route as AdminCategoriasRouteImport } from './routes/admin.categorias'
 import { Route as AdminVendasRouteImport } from './routes/admin.vendas'
 import { Route as CheckoutErroRouteImport } from './routes/checkout_.erro'
 import { Route as CheckoutPendenteRouteImport } from './routes/checkout_.pendente'
@@ -72,6 +73,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
   path: '/',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminCategoriasRoute = AdminCategoriasRouteImport.update({
+  id: '/categorias',
+  path: '/categorias',
+  getParentRoute: () => AdminRoute,
+} as any)
 const AdminVendasRoute = AdminVendasRouteImport.update({
   id: '/vendas',
   path: '/vendas',
@@ -122,6 +128,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/minha-conta': typeof MinhaContaRoute
   '/pedido-confirmado': typeof PedidoConfirmadoRoute
+  '/admin/categorias': typeof AdminCategoriasRoute
   '/admin/vendas': typeof AdminVendasRoute
   '/checkout/erro': typeof CheckoutErroRoute
   '/checkout/pendente': typeof CheckoutPendenteRoute
@@ -140,6 +147,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/minha-conta': typeof MinhaContaRoute
   '/pedido-confirmado': typeof PedidoConfirmadoRoute
+  '/admin/categorias': typeof AdminCategoriasRoute
   '/admin/vendas': typeof AdminVendasRoute
   '/checkout/erro': typeof CheckoutErroRoute
   '/checkout/pendente': typeof CheckoutPendenteRoute
@@ -160,6 +168,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/minha-conta': typeof MinhaContaRoute
   '/pedido-confirmado': typeof PedidoConfirmadoRoute
+  '/admin/categorias': typeof AdminCategoriasRoute
   '/admin/vendas': typeof AdminVendasRoute
   '/checkout_/erro': typeof CheckoutErroRoute
   '/checkout_/pendente': typeof CheckoutPendenteRoute
@@ -181,6 +190,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/minha-conta'
     | '/pedido-confirmado'
+    | '/admin/categorias'
     | '/admin/vendas'
     | '/checkout/erro'
     | '/checkout/pendente'
@@ -199,6 +209,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/minha-conta'
     | '/pedido-confirmado'
+    | '/admin/categorias'
     | '/admin/vendas'
     | '/checkout/erro'
     | '/checkout/pendente'
@@ -218,6 +229,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/minha-conta'
     | '/pedido-confirmado'
+    | '/admin/categorias'
     | '/admin/vendas'
     | '/checkout_/erro'
     | '/checkout_/pendente'
@@ -309,6 +321,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminIndexRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/categorias': {
+      id: '/admin/categorias'
+      path: '/categorias'
+      fullPath: '/admin/categorias'
+      preLoaderRoute: typeof AdminCategoriasRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/vendas': {
       id: '/admin/vendas'
       path: '/vendas'
@@ -369,6 +388,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AdminRouteChildren {
+  AdminCategoriasRoute: typeof AdminCategoriasRoute
   AdminVendasRoute: typeof AdminVendasRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminProdutosNovoRoute: typeof AdminProdutosNovoRoute
@@ -377,6 +397,7 @@ interface AdminRouteChildren {
 }
 
 const AdminRouteChildren: AdminRouteChildren = {
+  AdminCategoriasRoute: AdminCategoriasRoute,
   AdminVendasRoute: AdminVendasRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminProdutosNovoRoute: AdminProdutosNovoRoute,

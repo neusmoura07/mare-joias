@@ -8,6 +8,7 @@ import br.com.marejoias.identity.domain.entity.User;
 import br.com.marejoias.identity.domain.enums.Role;
 import br.com.marejoias.identity.repository.UserRepository;
 import br.com.marejoias.identity.service.TokenService;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.cucumber.java.pt.Dado;
 import io.cucumber.java.pt.E;
@@ -23,8 +24,10 @@ import br.com.marejoias.bdd.HttpResponseContext;
 import java.util.Map;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -286,5 +289,99 @@ public class CatalogManagementStepDefs {
     @E("a resposta do produto criado não deve expor o objeto {string} aninhado")
     public void aRespostaDoProdutoCriadoNaoDeveExporOObjetoAninhado(String campo) throws Exception {
         httpResponse.getResultActions().andExpect(jsonPath("$." + campo).doesNotExist());
+    }
+
+    @Dado("que existe uma categoria ativa com nome {string} e slug {string}")
+    public void queExisteUmaCategoriaAtivaComNomeESlug(String nome, String slug) {
+        Category categoria = categoryRepository.save(Category.builder()
+                .name(nome)
+                .slug(slug)
+                .isActive(true)
+                .build());
+
+        currentCategoryId = categoria.getId();
+        currentCategoryName = categoria.getName();
+        currentCategorySlug = categoria.getSlug();
+    }
+
+    @Dado("que existe uma categoria inativa com nome {string} e slug {string}")
+    public void queExisteUmaCategoriaInativaComNomeESlug(String nome, String slug) {
+        categoryRepository.save(Category.builder()
+                .name(nome)
+                .slug(slug)
+                .isActive(false)
+                .build());
+    }
+
+    @Quando("um visitante aceder à listagem pública de categorias")
+    public void umVisitanteAcederAListagemPublicaDeCategorias() throws Exception {
+        httpResponse.setResultActions(mockMvc.perform(get("/api/v1/categories")
+                .contentType(MediaType.APPLICATION_JSON)));
+    }
+
+    @E("a lista de categorias deve conter apenas a categoria {string}")
+    public void aListaDeCategoriasDeveConterApenasACategoria(String nome) throws Exception {
+        httpResponse.getResultActions()
+                .andExpect(jsonPath("$.length()").value(1))
+                .andExpect(jsonPath("$[0].name").value(nome))
+                .andExpect(jsonPath("$[0].isActive").value(true));
+    }
+
+    @Quando("eu listar todas as categorias como administrador")
+    public void euListarTodasAsCategoriasComoAdministrador() throws Exception {
+        httpResponse.setResultActions(mockMvc.perform(get("/api/v1/categories/todos")
+                .header("Authorization", "Bearer " + adminToken)
+                .contentType(MediaType.APPLICATION_JSON)));
+    }
+
+    @E("a lista de categorias deve conter a categoria inativa {string}")
+    public void aListaDeCategoriasDeveConterACategoriaInativa(String nome) throws Exception {
+        String body = httpResponse.getResultActions().andReturn().getResponse().getContentAsString();
+        JsonNode categorias = objectMapper.readTree(body);
+
+        boolean encontrada = false;
+        for (JsonNode categoria : categorias) {
+            if (nome.equals(categoria.path("name").asText())) {
+                encontrada = true;
+                assertFalse(categoria.path("isActive").asBoolean(),
+                        "A categoria " + nome + " deveria estar inativa");
+            }
+        }
+        assertTrue(encontrada, "A categoria " + nome + " deveria constar na listagem do admin");
+    }
+
+    @Quando("eu desativar a categoria criada")
+    public void euDesativarACategoriaCriada() throws Exception {
+        httpResponse.setResultActions(mockMvc.perform(patch("/api/v1/categories/{id}/deactivate", currentCategoryId)
+                .header("Authorization", "Bearer " + adminToken)));
+    }
+
+    @Quando("eu reativar a categoria criada")
+    public void euReativarACategoriaCriada() throws Exception {
+        httpResponse.setResultActions(mockMvc.perform(patch("/api/v1/categories/{id}/activate", currentCategoryId)
+                .header("Authorization", "Bearer " + adminToken)));
+    }
+
+    @Quando("eu tentar desativar a categoria criada")
+    public void euTentarDesativarACategoriaCriada() throws Exception {
+        httpResponse.setResultActions(mockMvc.perform(patch("/api/v1/categories/{id}/deactivate", currentCategoryId)
+                .header("Authorization", "Bearer " + customerToken)));
+    }
+
+    @E("a categoria criada deve estar inativa")
+    public void aCategoriaCriadaDeveEstarInativa() {
+        Category categoria = categoryRepository.findById(currentCategoryId).orElseThrow();
+        assertFalse(categoria.getIsActive(), "A categoria deveria estar inativa");
+    }
+
+    @E("a categoria criada deve estar ativa")
+    public void aCategoriaCriadaDeveEstarAtiva() {
+        Category categoria = categoryRepository.findById(currentCategoryId).orElseThrow();
+        assertTrue(categoria.getIsActive(), "A categoria deveria estar ativa");
+    }
+
+    @E("retornar o status HTTP {int} No Content")
+    public void retornarOStatusHTTPNoContent(int statusEsperado) throws Exception {
+        httpResponse.getResultActions().andExpect(status().is(statusEsperado));
     }
 }

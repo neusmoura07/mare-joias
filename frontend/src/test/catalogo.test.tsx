@@ -7,6 +7,19 @@ import { Route as CatalogoRoute } from "@/routes/catalogo";
 import { getProductBySlug, getProducts } from "@/services/productService";
 import type { Product } from "@/types/product";
 
+const { getCategoriesMock } = vi.hoisted(() => ({ getCategoriesMock: vi.fn() }));
+
+vi.mock("@/services/categoryService", () => ({
+  getCategories: getCategoriesMock,
+}));
+
+const apiCategories = [
+  { id: "cat-1", name: "Anéis", slug: "aneis", isActive: true },
+  { id: "cat-2", name: "Colares", slug: "colares", isActive: true },
+  { id: "cat-3", name: "Brincos", slug: "brincos", isActive: true },
+  { id: "cat-4", name: "Pulseiras", slug: "pulseiras", isActive: true },
+];
+
 const { navigateMock, searchState } = vi.hoisted(() => ({
   navigateMock: vi.fn(),
   searchState: { current: {} as { busca?: string; categoria?: string } },
@@ -146,6 +159,8 @@ beforeEach(() => {
   navigateMock.mockReset();
   searchState.current = {};
   fetchMock.mockReset();
+  getCategoriesMock.mockReset();
+  getCategoriesMock.mockResolvedValue(apiCategories);
   vi.stubGlobal("fetch", fetchMock);
   vi.spyOn(CatalogoRoute, "useSearch").mockImplementation(() => searchState.current as never);
 });
@@ -370,5 +385,48 @@ describe("CatalogPage — filtros e ordenação", () => {
       search: { categoria: "aneis" },
       resetScroll: false,
     });
+  });
+});
+
+describe("CatalogPage — categorias dinâmicas", () => {
+  it("renderiza categorias ativas vindas da API", async () => {
+    getCategoriesMock.mockResolvedValueOnce([
+      ...apiCategories,
+      { id: "cat-5", name: "Broches", slug: "broches", isActive: true },
+    ]);
+    fetchMock.mockResolvedValueOnce(pageResponse([anel]));
+
+    render(createElement(CatalogPage));
+
+    expect(await screen.findByText("Anel Lua")).toBeInTheDocument();
+
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("checkbox", { name: "Broches" }));
+
+    expect(navigateMock).toHaveBeenCalledWith({
+      to: "/catalogo",
+      search: { categoria: "broches" },
+      resetScroll: false,
+    });
+  });
+
+  it("mantém o fallback quando a API de categorias falha", async () => {
+    getCategoriesMock.mockRejectedValueOnce(new Error("offline"));
+    fetchMock.mockResolvedValueOnce(pageResponse([anel]));
+
+    render(createElement(CatalogPage));
+
+    expect(await screen.findByText("Anel Lua")).toBeInTheDocument();
+    expect(screen.getByRole("checkbox", { name: "Anéis" })).toBeInTheDocument();
+  });
+
+  it("aceita qualquer slug válido da URL mesmo fora da lista estática", async () => {
+    searchState.current = { categoria: "broches" };
+    fetchMock.mockResolvedValueOnce(pageResponse([]));
+
+    render(createElement(CatalogPage));
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(new URL(firstCall()[0]).searchParams.get("categorySlug")).toBe("broches");
   });
 });
