@@ -1,0 +1,9 @@
+CREATE TABLE materials (
+    id UUID PRIMARY KEY,
+    name VARCHAR(50) NOT NULL UNIQUE,
+    slug VARCHAR(50) NOT NULL UNIQUE,
+    is_active BOOLEAN NOT NULL DEFAULT TRUE
+);
+
+ALTER TABLE products
+    ADD COLUMN material_id UUID REFERENCES materials(id);

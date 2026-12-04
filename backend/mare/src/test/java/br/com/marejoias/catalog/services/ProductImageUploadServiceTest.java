@@ -3,6 +3,7 @@ package br.com.marejoias.catalog.services;
 import br.com.marejoias.catalog.domain.entity.Product;
 import br.com.marejoias.catalog.exception.InvalidImageException;
 import br.com.marejoias.catalog.repository.CategoryRepository;
+import br.com.marejoias.catalog.repository.MaterialRepository;
 import br.com.marejoias.catalog.repository.ProductRepository;
 import br.com.marejoias.catalog.repository.ProductSizeRepository;
 import br.com.marejoias.catalog.service.ImageStorageService;
@@ -41,6 +42,9 @@ public class ProductImageUploadServiceTest {
     private CategoryRepository categoryRepository;
 
     @Mock
+    private MaterialRepository materialRepository;
+
+    @Mock
     private ProductSizeRepository productSizeRepository;
 
     @Mock
@@ -50,6 +54,7 @@ public class ProductImageUploadServiceTest {
         return new ProductService(
                 productRepository,
                 categoryRepository,
+                materialRepository,
                 productSizeRepository,
                 imageStorageService,
                 new ImageUploadValidator(maxImageSizeBytes));

@@ -20,13 +20,15 @@ public record ProductSummaryDTO(
 ) {
     public static ProductSummaryDTO from(Product product) {
         var category = product.getCategory();
+        var materialRef = product.getMaterialRef();
+        String displayMaterial = materialRef != null ? materialRef.getName() : product.getMaterial();
         return new ProductSummaryDTO(
                 product.getId(),
                 product.getSku(),
                 product.getName(),
                 product.getSlug(),
                 product.getDescription(),
-                product.getMaterial(),
+                displayMaterial,
                 product.getPriceCents(),
                 product.getImageUrl(),
                 product.getStockQuantity(),

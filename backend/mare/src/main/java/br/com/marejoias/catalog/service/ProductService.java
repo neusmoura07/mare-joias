@@ -7,11 +7,13 @@ import br.com.marejoias.catalog.controller.dto.ProductSizeDTO;
 import br.com.marejoias.catalog.controller.dto.ProductUpdateDTO;
 import br.com.marejoias.catalog.controller.dto.StockUpdateDTO;
 import br.com.marejoias.catalog.domain.entity.Category;
+import br.com.marejoias.catalog.domain.entity.Material;
 import br.com.marejoias.catalog.domain.entity.Product;
 import br.com.marejoias.catalog.domain.entity.ProductSize;
 import br.com.marejoias.catalog.exception.DuplicateSkuException;
 import br.com.marejoias.catalog.exception.DuplicateSlugException;
 import br.com.marejoias.catalog.repository.CategoryRepository;
+import br.com.marejoias.catalog.repository.MaterialRepository;
 import br.com.marejoias.catalog.repository.ProductRepository;
 import br.com.marejoias.catalog.repository.ProductSizeRepository;
 import jakarta.persistence.EntityNotFoundException;
@@ -31,6 +33,7 @@ public class ProductService {
 
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
+    private final MaterialRepository materialRepository;
     private final ProductSizeRepository productSizeRepository;
 
     private final ImageStorageService imageStorageService;
@@ -54,28 +57,7 @@ public class ProductService {
         Product product = productRepository.findBySlug(slug)
                 .orElseThrow(() -> new EntityNotFoundException("Produto não encontrado"));
 
-        List<ProductSizeDTO> sizes = productSizeRepository.findByProductId(product.getId()).stream()
-                .map(size -> new ProductSizeDTO(size.getId(), size.getSizeName(), size.getStockQuantity()))
-                .toList();
-
-        Category category = product.getCategory();
-
-        return new ProductDetailDTO(
-                product.getId(),
-                product.getSku(),
-                product.getName(),
-                product.getSlug(),
-                product.getDescription(),
-                product.getMaterial(),
-                product.getPriceCents(),
-                product.getImageUrl(),
-                product.getStockQuantity(),
-                product.getIsActive(),
-                category != null ? category.getId() : null,
-                category != null ? category.getName() : null,
-                category != null ? category.getSlug() : null,
-                sizes
-        );
+        return buildProductDetailDTO(product);
     }
 
     public Product createProduct(ProductCreateDTO dto) {
@@ -89,13 +71,17 @@ public class ProductService {
         Category category = categoryRepository.findById(dto.categoryId())
                 .orElseThrow(() -> new RuntimeException("Categoria não encontrada"));
 
+        Material materialRef = resolveMaterial(dto.materialId());
+        String materialName = materialRef != null ? materialRef.getName() : dto.material();
+
         Product product = Product.builder()
                 .category(category)
                 .sku(dto.sku())
                 .name(dto.name())
                 .slug(dto.slug())
                 .description(dto.description())
-                .material(dto.material())
+                .material(materialName)
+                .materialRef(materialRef)
                 .priceCents(dto.priceCents())
                 .imageUrl(dto.imageUrl())
                 .stockQuantity(dto.stockQuantity())
@@ -112,10 +98,14 @@ public class ProductService {
         Category category = categoryRepository.findById(dto.categoryId())
                 .orElseThrow(() -> new RuntimeException("Categoria não encontrada"));
 
+        Material materialRef = resolveMaterial(dto.materialId());
+        String materialName = materialRef != null ? materialRef.getName() : dto.material();
+
         product.setCategory(category);
         product.setName(dto.name());
         product.setDescription(dto.description());
-        product.setMaterial(dto.material());
+        product.setMaterial(materialName);
+        product.setMaterialRef(materialRef);
         product.setPriceCents(dto.priceCents());
         product.setImageUrl(dto.imageUrl());
 
@@ -200,11 +190,26 @@ public class ProductService {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Produto não encontrado"));
 
+        return buildProductDetailDTO(product);
+    }
+
+    private Material resolveMaterial(UUID materialId) {
+        if (materialId == null) {
+            return null;
+        }
+        return materialRepository.findById(materialId)
+                .orElseThrow(() -> new EntityNotFoundException("Material não encontrado"));
+    }
+
+    private ProductDetailDTO buildProductDetailDTO(Product product) {
         List<ProductSizeDTO> sizes = productSizeRepository.findByProductId(product.getId()).stream()
                 .map(size -> new ProductSizeDTO(size.getId(), size.getSizeName(), size.getStockQuantity()))
                 .toList();
 
         Category category = product.getCategory();
+        Material materialRef = product.getMaterialRef();
+        String displayMaterial = materialRef != null ? materialRef.getName() : product.getMaterial();
+        UUID materialId = materialRef != null ? materialRef.getId() : null;
 
         return new ProductDetailDTO(
                 product.getId(),
@@ -212,7 +217,8 @@ public class ProductService {
                 product.getName(),
                 product.getSlug(),
                 product.getDescription(),
-                product.getMaterial(),
+                displayMaterial,
+                materialId,
                 product.getPriceCents(),
                 product.getImageUrl(),
                 product.getStockQuantity(),

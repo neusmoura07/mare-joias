@@ -23,6 +23,7 @@ export interface Product {
 
 // Mapeia o ProductDetailDTO do Java (Usado na Página de Detalhes da Joia)
 export interface ProductDetail extends Product {
+  materialId?: string | null;
   sizes: ProductSize[];
 }
 

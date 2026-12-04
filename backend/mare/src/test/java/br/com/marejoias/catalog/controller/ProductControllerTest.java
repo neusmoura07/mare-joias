@@ -93,6 +93,7 @@ class ProductControllerTest {
     @Test
     @DisplayName("Deve retornar Status 200 e o detalhe do produto com seus tamanhos")
     void shouldReturn200AndProductDetailWithSizes() throws Exception {
+        UUID materialId = UUID.randomUUID();
         ProductDetailDTO detalhe = new ProductDetailDTO(
                 UUID.randomUUID(),
                 "SKU-1",
@@ -100,6 +101,7 @@ class ProductControllerTest {
                 "anel-solitario",
                 "desc",
                 "ouro",
+                materialId,
                 50000,
                 "img.png",
                 5,
@@ -115,6 +117,8 @@ class ProductControllerTest {
         mockMvc.perform(get("/api/v1/products/anel-solitario"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.name").value("Anel Solitário"))
+                .andExpect(jsonPath("$.material").value("ouro"))
+                .andExpect(jsonPath("$.materialId").value(materialId.toString()))
                 .andExpect(jsonPath("$.categorySlug").value("aneis"));
     }
 

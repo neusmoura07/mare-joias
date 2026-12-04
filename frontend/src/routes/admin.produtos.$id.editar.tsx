@@ -6,6 +6,7 @@ import { httpGet, httpPut } from '@/lib/http'
 import { LoadingOverlay } from '@/components/ui/spinner'
 import { getStoredToken } from '@/lib/auth'
 import { getAdminCategories, type CategoryDto } from '@/services/categoryService'
+import { getAdminMaterials, type MaterialDto } from '@/services/materialService'
 import type { ProductSize } from '@/types/product'
 
 export const Route = createFileRoute('/admin/produtos/$id/editar')({
@@ -14,6 +15,7 @@ export const Route = createFileRoute('/admin/produtos/$id/editar')({
 
 interface ProdutoAdminDetalhe {
   categoryId: string
+  materialId?: string | null
   name: string
   description: string | null
   material: string | null
@@ -32,8 +34,12 @@ function EditarProdutoAdmin() {
   const [initialSizes, setInitialSizes] = useState<ProductSize[]>([])
   const [categories, setCategories] = useState<CategoryDto[]>([])
   const [categoriesError, setCategoriesError] = useState('')
+  const [materials, setMaterials] = useState<MaterialDto[]>([])
+  const [materialsError, setMaterialsError] = useState('')
+  const [legacyMaterial, setLegacyMaterial] = useState('')
   const [formData, setFormData] = useState({
     categoryId: '',
+    materialId: '',
     name: '',
     description: '',
     material: '',
@@ -52,12 +58,14 @@ function EditarProdutoAdmin() {
 
         setFormData({
           categoryId: data.categoryId,
+          materialId: data.materialId ?? '',
           name: data.name,
           description: data.description ?? '',
           material: data.material ?? '',
           priceCents: data.priceCents,
           imageUrl: data.imageUrl ?? '',
         })
+        setLegacyMaterial(data.material ?? '')
         setInitialSizes(data.sizes ?? [])
       } catch (error) {
         setStatus(error instanceof Error ? error.message : 'Erro de conexão.')
@@ -99,6 +107,37 @@ function EditarProdutoAdmin() {
     }
   }, [])
 
+  // 2b. Carregar materiais (inclui inativos para não perder o material atual do produto)
+  useEffect(() => {
+    let cancelled = false
+
+    const fetchMaterials = async () => {
+      const token = getStoredToken()
+
+      if (!token) {
+        if (!cancelled) setMaterialsError('Sua sessão expirou. Faça login novamente.')
+        return
+      }
+
+      try {
+        const data = await getAdminMaterials(token)
+        if (!cancelled) setMaterials(data)
+      } catch (error) {
+        if (!cancelled) {
+          setMaterialsError(
+            error instanceof Error ? error.message : 'Não foi possível carregar os materiais.'
+          )
+        }
+      }
+    }
+
+    void fetchMaterials()
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
   // 3. Manipuladores do Formulário Principal
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target
@@ -114,7 +153,11 @@ function EditarProdutoAdmin() {
     setSaving(true)
 
     try {
-      await httpPut<void>(`/products/${id}`, formData, {
+      const payload = {
+        ...formData,
+        materialId: formData.materialId || null,
+      }
+      await httpPut<void>(`/products/${id}`, payload, {
         auth: true,
         errorMessage: 'Falha ao atualizar a joia.',
       })
@@ -139,6 +182,8 @@ function EditarProdutoAdmin() {
 
   const currentCategoryMissing =
     formData.categoryId.length > 0 && !categories.some((category) => category.id === formData.categoryId)
+  const currentMaterialMissing =
+    formData.materialId.length > 0 && !materials.some((material) => material.id === formData.materialId)
 
   return (
     <div className="max-w-2xl mx-auto p-6 bg-white rounded-lg shadow-md mt-10 mb-10">
@@ -192,7 +237,34 @@ function EditarProdutoAdmin() {
             </div>
             <div>
               <label className="block text-sm font-medium text-gray-700">Material</label>
-              <input required type="text" name="material" value={formData.material} onChange={handleChange} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm border p-2" />
+              <select
+                name="materialId"
+                value={formData.materialId}
+                onChange={handleChange}
+                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm border p-2"
+              >
+                {formData.materialId === '' && (
+                  <option value="">
+                    {legacyMaterial
+                      ? `Material atual: ${legacyMaterial}`
+                      : materialsError
+                        ? 'Erro ao carregar materiais'
+                        : 'Selecione um material'}
+                  </option>
+                )}
+                {currentMaterialMissing && (
+                  <option value={formData.materialId}>
+                    {materialsError ? 'Material atual' : 'A carregar materiais...'}
+                  </option>
+                )}
+                {materials.map((material) => (
+                  <option key={material.id} value={material.id}>
+                    {material.name}
+                    {material.isActive ? '' : ' (inativo)'}
+                  </option>
+                ))}
+              </select>
+              {materialsError && <p className="mt-1 text-xs text-red-600">{materialsError}</p>}
             </div>
           </div>
         </div>

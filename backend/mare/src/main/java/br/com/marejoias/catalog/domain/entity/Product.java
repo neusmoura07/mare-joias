@@ -38,6 +38,10 @@ public class Product {
     @Column(length = 50)
     private String material;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "material_id")
+    private Material materialRef;
+
     // Padrão de dinheiro: Salvo em centavos para evitar bugs de ponto flutuante
     @Column(name = "price_cents", nullable = false)
     private Integer priceCents;

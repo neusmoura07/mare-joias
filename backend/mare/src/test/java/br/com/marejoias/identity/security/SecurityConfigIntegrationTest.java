@@ -1,12 +1,16 @@
 package br.com.marejoias.identity.security;
 
 import br.com.marejoias.catalog.controller.CategoryController;
+import br.com.marejoias.catalog.controller.MaterialController;
 import br.com.marejoias.catalog.controller.ProductController;
 import br.com.marejoias.catalog.controller.dto.CategoryResponseDTO;
+import br.com.marejoias.catalog.controller.dto.MaterialResponseDTO;
 import br.com.marejoias.catalog.controller.dto.ProductCreateDTO;
 import br.com.marejoias.catalog.domain.entity.Category;
+import br.com.marejoias.catalog.domain.entity.Material;
 import br.com.marejoias.catalog.domain.entity.Product;
 import br.com.marejoias.catalog.service.CategoryService;
+import br.com.marejoias.catalog.service.MaterialService;
 import br.com.marejoias.catalog.service.ProductService;
 import br.com.marejoias.checkout.controller.OrderQueryController;
 import br.com.marejoias.checkout.service.OrderQueryService;
@@ -35,6 +39,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -43,7 +48,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * sem {@code addFilters = false}. Os tokens são gerados pelo TokenService real e o
  * SecurityFilter resolve o utilizador a partir do UserRepository (mockado).
  */
-@WebMvcTest(controllers = {ProductController.class, OrderQueryController.class, CategoryController.class})
+@WebMvcTest(controllers = {ProductController.class, OrderQueryController.class, CategoryController.class, MaterialController.class})
 @Import({SecurityConfig.class, SecurityFilter.class, TokenService.class})
 class SecurityConfigIntegrationTest {
 
@@ -64,6 +69,9 @@ class SecurityConfigIntegrationTest {
 
     @MockBean
     private CategoryService categoryService;
+
+    @MockBean
+    private MaterialService materialService;
 
     private User customer;
     private User admin;
@@ -267,6 +275,129 @@ class SecurityConfigIntegrationTest {
     @DisplayName("ROLE_ADMIN deve ativar categoria com 204")
     void shouldAllowAdminToActivateCategory() throws Exception {
         mockMvc.perform(patch("/api/v1/categories/{id}/activate", UUID.randomUUID())
+                        .header("Authorization", tokenFor(admin)))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    @DisplayName("Rota pública GET /api/v1/materials deve ser acessível sem token")
+    void shouldAllowPublicMaterialListingWithoutToken() throws Exception {
+        when(materialService.listActiveMaterials()).thenReturn(List.of(
+                new MaterialResponseDTO(UUID.randomUUID(), "Prata 925", "prata-925", true)));
+
+        mockMvc.perform(get("/api/v1/materials"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].name").value("Prata 925"))
+                .andExpect(jsonPath("$[0].isActive").value(true));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/materials/todos deve bloquear acesso anónimo (403)")
+    void shouldBlockAnonymousAccessToAllMaterials() throws Exception {
+        mockMvc.perform(get("/api/v1/materials/todos"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("ROLE_CUSTOMER deve ser negado em GET /api/v1/materials/todos (403)")
+    void shouldForbidCustomerFromListingAllMaterials() throws Exception {
+        mockMvc.perform(get("/api/v1/materials/todos")
+                        .header("Authorization", tokenFor(customer)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("ROLE_ADMIN deve listar todos os materiais com 200")
+    void shouldAllowAdminToListAllMaterials() throws Exception {
+        when(materialService.listAllMaterials()).thenReturn(List.of(
+                new MaterialResponseDTO(UUID.randomUUID(), "Prata 925", "prata-925", true),
+                new MaterialResponseDTO(UUID.randomUUID(), "Ouro 18k", "ouro-18k", false)));
+
+        mockMvc.perform(get("/api/v1/materials/todos")
+                        .header("Authorization", tokenFor(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[1].isActive").value(false));
+    }
+
+    @Test
+    @DisplayName("ROLE_CUSTOMER deve ser negado ao criar material (403)")
+    void shouldForbidCustomerFromCreatingMaterial() throws Exception {
+        mockMvc.perform(post("/api/v1/materials")
+                        .header("Authorization", tokenFor(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"Prata 925\", \"slug\": \"prata-925\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("ROLE_ADMIN deve criar material com 201")
+    void shouldAllowAdminToCreateMaterial() throws Exception {
+        Material material = Material.builder()
+                .id(UUID.randomUUID())
+                .name("Prata 925")
+                .slug("prata-925")
+                .isActive(true)
+                .build();
+        when(materialService.createMaterial(any())).thenReturn(material);
+
+        mockMvc.perform(post("/api/v1/materials")
+                        .header("Authorization", tokenFor(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"Prata 925\", \"slug\": \"prata-925\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.name").value("Prata 925"))
+                .andExpect(jsonPath("$.slug").value("prata-925"))
+                .andExpect(jsonPath("$.isActive").value(true));
+    }
+
+    @Test
+    @DisplayName("ROLE_CUSTOMER deve ser negado ao editar material (403)")
+    void shouldForbidCustomerFromUpdatingMaterial() throws Exception {
+        mockMvc.perform(put("/api/v1/materials/{id}", UUID.randomUUID())
+                        .header("Authorization", tokenFor(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"Ouro 18k\", \"slug\": \"ouro-18k\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("ROLE_ADMIN deve editar material com 204")
+    void shouldAllowAdminToUpdateMaterial() throws Exception {
+        mockMvc.perform(put("/api/v1/materials/{id}", UUID.randomUUID())
+                        .header("Authorization", tokenFor(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\": \"Ouro 18k\", \"slug\": \"ouro-18k\"}"))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    @DisplayName("ROLE_CUSTOMER deve ser negado ao desativar material (403)")
+    void shouldForbidCustomerFromDeactivatingMaterial() throws Exception {
+        mockMvc.perform(patch("/api/v1/materials/{id}/deactivate", UUID.randomUUID())
+                        .header("Authorization", tokenFor(customer)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("ROLE_ADMIN deve desativar material com 204")
+    void shouldAllowAdminToDeactivateMaterial() throws Exception {
+        mockMvc.perform(patch("/api/v1/materials/{id}/deactivate", UUID.randomUUID())
+                        .header("Authorization", tokenFor(admin)))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    @DisplayName("ROLE_CUSTOMER deve ser negado ao ativar material (403)")
+    void shouldForbidCustomerFromActivatingMaterial() throws Exception {
+        mockMvc.perform(patch("/api/v1/materials/{id}/activate", UUID.randomUUID())
+                        .header("Authorization", tokenFor(customer)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("ROLE_ADMIN deve ativar material com 204")
+    void shouldAllowAdminToActivateMaterial() throws Exception {
+        mockMvc.perform(patch("/api/v1/materials/{id}/activate", UUID.randomUUID())
                         .header("Authorization", tokenFor(admin)))
                 .andExpect(status().isNoContent());
     }
