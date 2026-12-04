@@ -23,4 +23,8 @@ public class Category {
 
     @Column(nullable = false, length = 50, unique = true)
     private String slug;
+
+    @Builder.Default
+    @Column(name = "is_active", nullable = false)
+    private Boolean isActive = true;
 }

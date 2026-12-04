@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { SlidersHorizontal } from "lucide-react";
 import { getProducts, type ProductsQuery } from "@/services/productService";
+import { getCategories } from "@/services/categoryService";
 import type { Product } from "@/types/product";
 import { ProductCard } from "@/components/product-card";
 import { Button } from "@/components/ui/button";
@@ -13,15 +14,27 @@ import { formatCurrency } from "@/lib/format";
 import { ApiHttpError } from "@/lib/http";
 import { Spinner, LoadingOverlay } from "@/components/ui/spinner";
 
-const CATEGORIES = [
+interface CategoryOption {
+  label: string;
+  slug: string;
+}
+
+/**
+ * Fallback usado apenas se a API de categorias falhar (ou devolver lista vazia),
+ * para que o catálogo continue funcional mesmo com a rede indisponível.
+ */
+const DEFAULT_CATEGORIES: CategoryOption[] = [
   { label: "Anéis", slug: "aneis" },
   { label: "Colares", slug: "colares" },
   { label: "Brincos", slug: "brincos" },
   { label: "Pulseiras", slug: "pulseiras" },
-] as const;
+];
 
 const MAX_PRICE_CENTS = 100000;
 const PAGE_SIZE = 50;
+
+/** Aceita qualquer slug bem formado vindo da URL (categorias agora são dinâmicas). */
+const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 interface CatalogoSearch {
   busca?: string | undefined;
@@ -31,20 +44,18 @@ interface CatalogoSearch {
 const parseCategorias = (value: string | undefined): string[] => {
   if (!value) return [];
 
-  const allowed = new Set<string>(CATEGORIES.map((category) => category.slug));
-
   return Array.from(
     new Set(
       value
         .split(",")
         .map((slug) => slug.trim().toLowerCase())
-        .filter((slug) => allowed.has(slug))
+        .filter((slug) => SLUG_PATTERN.test(slug))
     )
   );
 };
 
-const categoryLabel = (slug: string): string =>
-  CATEGORIES.find((category) => category.slug === slug)?.label ?? slug;
+const categoryLabel = (slug: string, categories: CategoryOption[]): string =>
+  categories.find((category) => category.slug === slug)?.label ?? slug;
 
 export const Route = createFileRoute("/catalogo")({
   validateSearch: (search: Record<string, unknown>): CatalogoSearch => {
@@ -68,18 +79,26 @@ export const Route = createFileRoute("/catalogo")({
 
 interface FiltersProps {
   idPrefix: string;
+  categories: CategoryOption[];
   selected: string[];
   toggle: (slug: string) => void;
   maxPriceCents: number;
   onMaxPriceChange: (value: number) => void;
 }
 
-function Filters({ idPrefix, selected, toggle, maxPriceCents, onMaxPriceChange }: FiltersProps) {
+function Filters({
+  idPrefix,
+  categories,
+  selected,
+  toggle,
+  maxPriceCents,
+  onMaxPriceChange,
+}: FiltersProps) {
   return (
     <div>
       <p className="mb-5 text-[11px] font-bold uppercase tracking-widest">Categoria</p>
       <div className="space-y-4">
-        {CATEGORIES.map((category) => (
+        {categories.map((category) => (
           <div key={category.slug} className="flex items-center gap-3">
             <Checkbox
               id={`${idPrefix}-categoria-${category.slug}`}
@@ -124,6 +143,7 @@ function CatalogPage() {
   const navigate = useNavigate();
 
   const [products, setProducts] = useState<Product[]>([]);
+  const [categories, setCategories] = useState<CategoryOption[]>(DEFAULT_CATEGORIES);
   const [isLoading, setIsLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -132,6 +152,32 @@ function CatalogPage() {
   const [maxPriceCents, setMaxPriceCents] = useState(MAX_PRICE_CENTS);
 
   const selectedSlugs = useMemo(() => parseCategorias(categoria), [categoria]);
+
+  // Categorias dinâmicas: em caso de falha mantém o fallback estático sem bloquear o catálogo.
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadCategories = async () => {
+      try {
+        const data = await getCategories();
+        if (cancelled) return;
+
+        const next = data
+          .filter((category) => category.isActive !== false)
+          .map((category) => ({ label: category.name, slug: category.slug }));
+
+        if (next.length > 0) setCategories(next);
+      } catch {
+        // Mantém DEFAULT_CATEGORIES.
+      }
+    };
+
+    void loadCategories();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -275,6 +321,7 @@ function CatalogPage() {
                 <div className="mt-8">
                   <Filters
                     idPrefix="mobile"
+                    categories={categories}
                     selected={selectedSlugs}
                     toggle={toggle}
                     maxPriceCents={maxPriceCents}
@@ -303,7 +350,7 @@ function CatalogPage() {
                 key={slug}
                 className="rounded-full border bg-secondary px-3 py-1 text-xs font-medium"
               >
-                {categoryLabel(slug)}
+                {categoryLabel(slug, categories)}
               </span>
             ))}
             {busca && (
@@ -338,6 +385,7 @@ function CatalogPage() {
           <aside className="hidden lg:block">
             <Filters
               idPrefix="desktop"
+              categories={categories}
               selected={selectedSlugs}
               toggle={toggle}
               maxPriceCents={maxPriceCents}

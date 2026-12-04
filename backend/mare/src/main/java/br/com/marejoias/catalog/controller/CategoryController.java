@@ -1,8 +1,8 @@
 package br.com.marejoias.catalog.controller;
 
 import br.com.marejoias.catalog.controller.dto.CategoryCreateDTO;
+import br.com.marejoias.catalog.controller.dto.CategoryResponseDTO;
 import br.com.marejoias.catalog.controller.dto.CategoryUpdateDTO;
-import br.com.marejoias.catalog.domain.entity.Category;
 import br.com.marejoias.catalog.service.CategoryService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -11,6 +11,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.UUID;
 
 @RestController
@@ -20,10 +21,21 @@ public class CategoryController {
 
     private final CategoryService categoryService;
 
+    @GetMapping
+    public ResponseEntity<List<CategoryResponseDTO>> listCategories() {
+        return ResponseEntity.ok(categoryService.listActiveCategories());
+    }
+
+    @GetMapping("/todos")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<List<CategoryResponseDTO>> listAllCategories() {
+        return ResponseEntity.ok(categoryService.listAllCategories());
+    }
+
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<Category> createCategory(@RequestBody @Valid CategoryCreateDTO dto) {
-        Category category = categoryService.createCategory(dto);
+    public ResponseEntity<CategoryResponseDTO> createCategory(@RequestBody @Valid CategoryCreateDTO dto) {
+        CategoryResponseDTO category = CategoryResponseDTO.from(categoryService.createCategory(dto));
         return ResponseEntity.status(HttpStatus.CREATED).body(category);
     }
 
@@ -38,6 +50,13 @@ public class CategoryController {
     @PreAuthorize("hasRole('ADMIN')")
     public ResponseEntity<Void> deactivateCategory(@PathVariable UUID id) {
         categoryService.deactivateCategory(id);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/{id}/activate")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> activateCategory(@PathVariable UUID id) {
+        categoryService.activateCategory(id);
         return ResponseEntity.noContent().build();
     }
 }
