@@ -71,17 +71,17 @@ class ProductServiceTest {
         Page<Product> pageMock = new PageImpl<>(List.of(anel));
 
         // Mockando o comportamento do repositório
-        when(productRepository.findActiveProductsWithFilters(name, categorySlug, pageable))
+        when(productRepository.findActiveProductsWithFilters(name, categorySlug, null, pageable))
                 .thenReturn(pageMock);
 
         // Act
-        Page<Product> result = productService.getProducts(name, categorySlug, pageable);
+        Page<Product> result = productService.getProducts(name, categorySlug, null, pageable);
 
         // Assert
         assertNotNull(result);
         assertEquals(1, result.getContent().size());
         assertEquals("Anel Solitário", result.getContent().get(0).getName());
-        verify(productRepository, times(1)).findActiveProductsWithFilters(name, categorySlug, pageable);
+        verify(productRepository, times(1)).findActiveProductsWithFilters(name, categorySlug, null, pageable);
     }
 
     @Test
@@ -93,15 +93,33 @@ class ProductServiceTest {
         Page<Product> pageMock = new PageImpl<>(List.of(anel));
 
         // Se passarmos espaços em branco ou nulo, o Service deve transformar em nulo pro Repo
-        when(productRepository.findActiveProductsWithFilters(null, null, pageable))
+        when(productRepository.findActiveProductsWithFilters(null, null, null, pageable))
                 .thenReturn(pageMock);
 
         // Act
-        Page<Product> result = productService.getProducts("   ", "", pageable);
+        Page<Product> result = productService.getProducts("   ", "", null, pageable);
 
         // Assert
         assertNotNull(result);
-        verify(productRepository, times(1)).findActiveProductsWithFilters(null, null, pageable);
+        verify(productRepository, times(1)).findActiveProductsWithFilters(null, null, null, pageable);
+    }
+
+    @Test
+    @DisplayName("Deve filtrar apenas produtos em destaque quando featured for true")
+    void shouldFilterFeaturedProductsWhenFeaturedIsTrue() {
+        Pageable pageable = PageRequest.of(0, 4);
+        Product lancamento = Product.builder().name("Anel Lançamento").isActive(true).isFeatured(true).build();
+        Page<Product> pageMock = new PageImpl<>(List.of(lancamento));
+
+        when(productRepository.findActiveProductsWithFilters(null, null, true, pageable))
+                .thenReturn(pageMock);
+
+        Page<Product> result = productService.getProducts(null, null, true, pageable);
+
+        assertNotNull(result);
+        assertEquals(1, result.getContent().size());
+        assertTrue(result.getContent().get(0).getIsFeatured());
+        verify(productRepository, times(1)).findActiveProductsWithFilters(null, null, true, pageable);
     }
 
     @Test
@@ -143,7 +161,7 @@ class ProductServiceTest {
         UUID categoryId = UUID.randomUUID();
         Category categoria = Category.builder().id(categoryId).name("Anéis").slug("aneis").build();
         ProductCreateDTO dto = new ProductCreateDTO(categoryId, "SKU-1", "Anel Novo", "anel-novo",
-                "desc", "prata", null, 10000, "img.png", 5);
+                "desc", "prata", null, 10000, "img.png", 5, true);
 
         when(productRepository.existsBySku("SKU-1")).thenReturn(false);
         when(productRepository.existsBySlug("anel-novo")).thenReturn(false);
@@ -154,6 +172,7 @@ class ProductServiceTest {
 
         assertEquals("Anel Novo", result.getName());
         assertTrue(result.getIsActive());
+        assertTrue(result.getIsFeatured());
         verify(productRepository, times(1)).save(any(Product.class));
     }
 
@@ -161,7 +180,7 @@ class ProductServiceTest {
     @DisplayName("Deve lançar exceção ao criar produto com SKU duplicado")
     void shouldThrowWhenCreatingProductWithDuplicateSku() {
         ProductCreateDTO dto = new ProductCreateDTO(UUID.randomUUID(), "SKU-DUP", "Anel", "anel",
-                null, null, null, 1000, null, 1);
+                null, null, null, 1000, null, 1, null);
 
         when(productRepository.existsBySku("SKU-DUP")).thenReturn(true);
 
@@ -173,7 +192,7 @@ class ProductServiceTest {
     @DisplayName("Deve lançar exceção ao criar produto com slug duplicado")
     void shouldThrowWhenCreatingProductWithDuplicateSlug() {
         ProductCreateDTO dto = new ProductCreateDTO(UUID.randomUUID(), "SKU-1", "Anel", "anel-dup",
-                null, null, null, 1000, null, 1);
+                null, null, null, 1000, null, 1, null);
 
         when(productRepository.existsBySku("SKU-1")).thenReturn(false);
         when(productRepository.existsBySlug("anel-dup")).thenReturn(true);
@@ -189,7 +208,7 @@ class ProductServiceTest {
         UUID categoryId = UUID.randomUUID();
         Product produto = Product.builder().id(productId).name("Antigo").build();
         Category categoria = Category.builder().id(categoryId).build();
-        ProductUpdateDTO dto = new ProductUpdateDTO(categoryId, "Novo Nome", "nova desc", "ouro", null, 20000, "novo.png");
+        ProductUpdateDTO dto = new ProductUpdateDTO(categoryId, "Novo Nome", "nova desc", "ouro", null, 20000, "novo.png", true);
 
         when(productRepository.findById(productId)).thenReturn(Optional.of(produto));
         when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(categoria));
@@ -211,7 +230,7 @@ class ProductServiceTest {
         Category categoria = Category.builder().id(categoryId).name("Anéis").slug("aneis").build();
         Material material = Material.builder().id(materialId).name("Prata 925").slug("prata-925").isActive(true).build();
         ProductCreateDTO dto = new ProductCreateDTO(categoryId, "SKU-MAT", "Anel Prata", "anel-prata",
-                "desc", null, materialId, 10000, "img.png", 5);
+                "desc", null, materialId, 10000, "img.png", 5, false);
 
         when(productRepository.existsBySku("SKU-MAT")).thenReturn(false);
         when(productRepository.existsBySlug("anel-prata")).thenReturn(false);
@@ -232,7 +251,7 @@ class ProductServiceTest {
         UUID materialId = UUID.randomUUID();
         Category categoria = Category.builder().id(categoryId).name("Anéis").slug("aneis").build();
         ProductCreateDTO dto = new ProductCreateDTO(categoryId, "SKU-MAT", "Anel Prata", "anel-prata",
-                "desc", null, materialId, 10000, "img.png", 5);
+                "desc", null, materialId, 10000, "img.png", 5, false);
 
         when(productRepository.existsBySku("SKU-MAT")).thenReturn(false);
         when(productRepository.existsBySlug("anel-prata")).thenReturn(false);
@@ -252,7 +271,7 @@ class ProductServiceTest {
         Product produto = Product.builder().id(productId).name("Antigo").material("Legado").build();
         Category categoria = Category.builder().id(categoryId).build();
         Material material = Material.builder().id(materialId).name("Ouro 18k").slug("ouro-18k").isActive(true).build();
-        ProductUpdateDTO dto = new ProductUpdateDTO(categoryId, "Novo Nome", "nova desc", null, materialId, 20000, "novo.png");
+        ProductUpdateDTO dto = new ProductUpdateDTO(categoryId, "Novo Nome", "nova desc", null, materialId, 20000, "novo.png", false);
 
         when(productRepository.findById(productId)).thenReturn(Optional.of(produto));
         when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(categoria));

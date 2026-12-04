@@ -14,6 +14,7 @@ export interface ProductsQuery {
   size?: number;
   name?: string;
   categorySlug?: string;
+  featured?: boolean;
 }
 
 /**
@@ -54,6 +55,10 @@ export async function getProducts(
 
   const categorySlug = filters.categorySlug?.trim();
   if (categorySlug) params.set("categorySlug", categorySlug);
+
+  if (filters.featured !== undefined) {
+    params.set("featured", String(filters.featured));
+  }
 
   return httpGet(`/products?${params.toString()}`, {
     errorMessage: "Erro ao carregar o catálogo",

@@ -15,6 +15,7 @@ public record ProductDetailDTO(
         String imageUrl,
         Integer stockQuantity,
         Boolean isActive,
+        Boolean isFeatured,
         UUID categoryId,
         String categoryName,
         String categorySlug,

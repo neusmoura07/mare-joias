@@ -58,7 +58,7 @@ class ProductControllerTest {
         Page<Product> pageMock = new PageImpl<>(List.of(produtoMock));
 
         // Mockando o novo método paginado
-        when(productService.getProducts(isNull(), isNull(), any(Pageable.class))).thenReturn(pageMock);
+        when(productService.getProducts(isNull(), isNull(), isNull(), any(Pageable.class))).thenReturn(pageMock);
 
         // Simula uma requisição GET para /api/v1/products
         mockMvc.perform(get("/api/v1/products")
@@ -80,7 +80,7 @@ class ProductControllerTest {
         Page<Product> pageMock = new PageImpl<>(List.of(produtoMock));
 
         // Mockando passando apenas o slug
-        when(productService.getProducts(isNull(), eq("aneis"), any(Pageable.class))).thenReturn(pageMock);
+        when(productService.getProducts(isNull(), eq("aneis"), isNull(), any(Pageable.class))).thenReturn(pageMock);
 
         // Simula GET para /api/v1/products?categorySlug=aneis
         mockMvc.perform(get("/api/v1/products")
@@ -88,6 +88,28 @@ class ProductControllerTest {
                         .contentType(MediaType.APPLICATION_JSON))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.content[0].name").value("Aliança Ouro 18k")); // Adicionado o .content
+    }
+
+    @Test
+    @DisplayName("Deve retornar Status 200 e apenas produtos em destaque ao passar featured=true")
+    void shouldReturn200AndFeaturedProductsWhenFeaturedIsTrue() throws Exception {
+        Product produtoMock = Product.builder()
+                .id(UUID.randomUUID())
+                .name("Anel Lançamento")
+                .isActive(true)
+                .isFeatured(true)
+                .build();
+
+        Page<Product> pageMock = new PageImpl<>(List.of(produtoMock));
+
+        when(productService.getProducts(isNull(), isNull(), eq(true), any(Pageable.class))).thenReturn(pageMock);
+
+        mockMvc.perform(get("/api/v1/products")
+                        .param("featured", "true")
+                        .contentType(MediaType.APPLICATION_JSON))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.content[0].name").value("Anel Lançamento"))
+                .andExpect(jsonPath("$.content[0].isFeatured").value(true));
     }
 
     @Test
@@ -106,6 +128,7 @@ class ProductControllerTest {
                 "img.png",
                 5,
                 true,
+                false,
                 UUID.randomUUID(),
                 "Anéis",
                 "aneis",

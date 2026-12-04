@@ -21,6 +21,7 @@ interface ProdutoAdminDetalhe {
   material: string | null
   priceCents: number
   imageUrl: string | null
+  isFeatured?: boolean
   sizes: ProductSize[] | null
 }
 
@@ -45,6 +46,7 @@ function EditarProdutoAdmin() {
     material: '',
     priceCents: 0,
     imageUrl: '', // Mantemos aqui apenas para repassar ao componente de imagem
+    isFeatured: false,
   })
 
   // 1. Carregar Dados da Joia
@@ -64,6 +66,7 @@ function EditarProdutoAdmin() {
           material: data.material ?? '',
           priceCents: data.priceCents,
           imageUrl: data.imageUrl ?? '',
+          isFeatured: Boolean(data.isFeatured),
         })
         setLegacyMaterial(data.material ?? '')
         setInitialSizes(data.sizes ?? [])
@@ -268,6 +271,21 @@ function EditarProdutoAdmin() {
             </div>
           </div>
         </div>
+
+        <label className="flex items-center gap-3 pt-2 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            name="isFeatured"
+            checked={formData.isFeatured}
+            onChange={(e) =>
+              setFormData((prev) => ({ ...prev, isFeatured: e.target.checked }))
+            }
+            className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
+          />
+          <span className="text-sm font-medium text-slate-700">
+            Exibir em Lançamentos
+          </span>
+        </label>
 
         <div className="pt-4 border-t border-slate-200">
           <button type="submit" className="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-slate-900">

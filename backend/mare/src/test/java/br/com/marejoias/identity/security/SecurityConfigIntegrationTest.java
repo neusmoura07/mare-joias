@@ -118,7 +118,7 @@ class SecurityConfigIntegrationTest {
     @Test
     @DisplayName("Rota pública GET /api/v1/products deve ser acessível sem token")
     void shouldAllowPublicProductListingWithoutToken() throws Exception {
-        when(productService.getProducts(any(), any(), any())).thenReturn(Page.empty());
+        when(productService.getProducts(any(), any(), any(), any())).thenReturn(Page.empty());
 
         mockMvc.perform(get("/api/v1/products"))
                 .andExpect(status().isOk());
