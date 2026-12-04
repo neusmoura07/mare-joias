@@ -93,9 +93,6 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-40 bg-background/95 backdrop-blur-md">
-      <div className="bg-primary px-4 py-2 text-center text-[10px] font-semibold uppercase tracking-[0.22em] text-primary-foreground">
-        Frete grátis para todo Brasil acima de R$ 399
-      </div>
       <div className="mx-auto flex h-18 max-w-[1440px] items-center justify-between border-b px-4 sm:px-8 lg:px-12">
         <div className="flex flex-1 items-center gap-2 lg:hidden">
           <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
