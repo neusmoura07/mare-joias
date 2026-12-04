@@ -18,10 +18,12 @@ public interface ProductRepository extends JpaRepository<Product, UUID> {
     @Query("SELECT p FROM Product p WHERE " +
             "(CAST(:name as string) IS NULL OR LOWER(p.name) LIKE LOWER(CONCAT('%', CAST(:name as string), '%'))) AND " +
             "(CAST(:categorySlug as string) IS NULL OR p.category.slug = :categorySlug) AND " +
+            "(:featured IS NULL OR :featured = false OR p.isFeatured = true) AND " +
             "(p.isActive = true)")
     Page<Product> findActiveProductsWithFilters(
             @Param("name") String name,
             @Param("categorySlug") String categorySlug,
+            @Param("featured") Boolean featured,
             Pageable pageable);
 
     // Busca um produto específico pelo slug (usado na página de detalhes)

@@ -27,6 +27,7 @@ function NovoProdutoAdmin() {
     priceCents: 0,
     stockQuantity: 0,
     imageUrl: '', // Vai vazio, a imagem será adicionada no passo 2
+    isFeatured: false,
   })
 
   const [status, setStatus] = useState('')
@@ -207,6 +208,21 @@ function NovoProdutoAdmin() {
             {materialsError && <p className="mt-1 text-xs text-red-600">{materialsError}</p>}
           </div>
         </div>
+
+        <label className="flex items-center gap-3 pt-2 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            name="isFeatured"
+            checked={formData.isFeatured}
+            onChange={(e) =>
+              setFormData((prev) => ({ ...prev, isFeatured: e.target.checked }))
+            }
+            className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
+          />
+          <span className="text-sm font-medium text-slate-700">
+            Exibir em Lançamentos
+          </span>
+        </label>
 
         <div className="pt-4 border-t border-slate-200">
           <button type="submit" className="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-bold text-white bg-slate-900 hover:bg-slate-800">

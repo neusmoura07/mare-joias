@@ -32,10 +32,11 @@ public class ProductController {
     public ResponseEntity<Page<ProductSummaryDTO>> getProducts(
             @RequestParam(required = false) String name,
             @RequestParam(required = false) String categorySlug,
+            @RequestParam(required = false) Boolean featured,
             @PageableDefault(size = 10) Pageable pageable) {
 
         // O Service já resolve se os filtros vieram preenchidos ou não
-        var productsPage = productService.getProducts(name, categorySlug, pageable);
+        var productsPage = productService.getProducts(name, categorySlug, featured, pageable);
 
         // Convertendo a página de Entidades para a página de DTOs
         Page<ProductSummaryDTO> response = productsPage.map(ProductSummaryDTO::from);

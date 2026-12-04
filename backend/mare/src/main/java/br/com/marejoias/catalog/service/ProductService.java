@@ -44,10 +44,15 @@ public class ProductService {
      * Pode filtrar por nome ou slug da categoria, garantindo que apenas os ativos retornem.
      */
     public Page<Product> getProducts(String name, String categorySlug, Pageable pageable) {
+        return getProducts(name, categorySlug, null, pageable);
+    }
+
+    public Page<Product> getProducts(String name, String categorySlug, Boolean featured, Pageable pageable) {
         String filterName = (name != null && !name.isBlank()) ? name : null;
         String filterSlug = (categorySlug != null && !categorySlug.isBlank()) ? categorySlug : null;
+        Boolean filterFeatured = Boolean.TRUE.equals(featured) ? true : null;
 
-        return productRepository.findActiveProductsWithFilters(filterName, filterSlug, pageable);
+        return productRepository.findActiveProductsWithFilters(filterName, filterSlug, filterFeatured, pageable);
     }
 
     /**
@@ -86,6 +91,7 @@ public class ProductService {
                 .imageUrl(dto.imageUrl())
                 .stockQuantity(dto.stockQuantity())
                 .isActive(true)
+                .isFeatured(Boolean.TRUE.equals(dto.isFeatured()))
                 .build();
 
         return productRepository.save(product);
@@ -108,6 +114,7 @@ public class ProductService {
         product.setMaterialRef(materialRef);
         product.setPriceCents(dto.priceCents());
         product.setImageUrl(dto.imageUrl());
+        product.setIsFeatured(Boolean.TRUE.equals(dto.isFeatured()));
 
         productRepository.save(product);
     }
@@ -223,6 +230,7 @@ public class ProductService {
                 product.getImageUrl(),
                 product.getStockQuantity(),
                 product.getIsActive(),
+                product.getIsFeatured(),
                 category != null ? category.getId() : null,
                 category != null ? category.getName() : null,
                 category != null ? category.getSlug() : null,

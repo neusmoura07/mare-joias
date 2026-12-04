@@ -65,6 +65,14 @@ public class ProductPaginationStepDefs {
         productRepository.save(Product.builder().name(prod2).slug(UUID.randomUUID().toString()).sku(UUID.randomUUID().toString()).priceCents(1000).stockQuantity(10).isActive(true).category(cat2).build());
     }
 
+    @Dado("que o catálogo possui o produto em destaque {string} e o produto comum {string}")
+    public void setupProdutosEmDestaque(String prodDestaque, String prodComum) {
+        Category cat = categoryRepository.save(Category.builder().name("Lançamentos").slug(UUID.randomUUID().toString()).build());
+
+        productRepository.save(Product.builder().name(prodDestaque).slug(UUID.randomUUID().toString()).sku(UUID.randomUUID().toString()).priceCents(1000).stockQuantity(10).isActive(true).isFeatured(true).category(cat).build());
+        productRepository.save(Product.builder().name(prodComum).slug(UUID.randomUUID().toString()).sku(UUID.randomUUID().toString()).priceCents(1000).stockQuantity(10).isActive(true).isFeatured(false).category(cat).build());
+    }
+
     @Quando("eu requisitar a listagem de produtos paginada na página {int} com tamanho {int}")
     public void euRequisitarAListagemPaginada(int page, int size) throws Exception {
         resultActions = mockMvc.perform(get("/api/v1/products")
@@ -86,6 +94,12 @@ public class ProductPaginationStepDefs {
                 .param("categorySlug", cat.getSlug()));
     }
 
+    @Quando("eu requisitar a listagem de produtos filtrando por destaques")
+    public void euRequisitarAListagemFiltrandoPorDestaques() throws Exception {
+        resultActions = mockMvc.perform(get("/api/v1/products")
+                .param("featured", "true"));
+    }
+
 
     @Então("o resultado HTTP retornado deve ser {int} OK")
     public void oResultadoHttpRetornadoDeveSerOk(int statusCode) throws Exception {
@@ -101,13 +115,13 @@ public class ProductPaginationStepDefs {
 
     @Então("a listagem deve conter o produto {string}")
     public void aListagemDeveConterOProduto(String nomeProduto) throws Exception {
-        String body = resultActions.andReturn().getResponse().getContentAsString();
+        String body = resultActions.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         assertTrue(body.contains(nomeProduto), "O produto " + nomeProduto + " deveria estar na lista.");
     }
 
     @Então("a listagem não deve conter o produto {string}")
     public void aListagemNaoDeveConterOProduto(String nomeProduto) throws Exception {
-        String body = resultActions.andReturn().getResponse().getContentAsString();
+        String body = resultActions.andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
         assertFalse(body.contains(nomeProduto), "O produto " + nomeProduto + " NÃO deveria estar na lista.");
     }
 }

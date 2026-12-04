@@ -33,5 +33,7 @@ public record ProductCreateDTO(
 
         @NotNull(message = "A quantidade em estoque é obrigatória")
         @PositiveOrZero(message = "A quantidade em estoque não pode ser negativa")
-        Integer stockQuantity
+        Integer stockQuantity,
+
+        Boolean isFeatured
 ) {}

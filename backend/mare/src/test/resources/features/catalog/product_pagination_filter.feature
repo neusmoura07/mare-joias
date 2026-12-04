@@ -24,3 +24,10 @@ Funcionalidade: Paginação, Filtros e Busca de Produtos
     Então o resultado HTTP retornado deve ser 200 OK
     E a listagem deve conter o produto "Anel de Ouro 18k"
     E a listagem não deve conter o produto "Pulseira de Prata"
+
+  Cenário: Filtrar produtos em destaque (lançamentos)
+    Dado que o catálogo possui o produto em destaque "Anel Lançamento" e o produto comum "Brinco Clássico"
+    Quando eu requisitar a listagem de produtos filtrando por destaques
+    Então o resultado HTTP retornado deve ser 200 OK
+    E a listagem deve conter o produto "Anel Lançamento"
+    E a listagem não deve conter o produto "Brinco Clássico"

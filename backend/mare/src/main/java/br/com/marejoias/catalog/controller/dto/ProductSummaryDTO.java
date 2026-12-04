@@ -15,6 +15,7 @@ public record ProductSummaryDTO(
         String imageUrl,
         Integer stockQuantity,
         Boolean isActive,
+        Boolean isFeatured,
         String categoryName,
         String categorySlug
 ) {
@@ -33,6 +34,7 @@ public record ProductSummaryDTO(
                 product.getImageUrl(),
                 product.getStockQuantity(),
                 product.getIsActive(),
+                product.getIsFeatured(),
                 category != null ? category.getName() : null,
                 category != null ? category.getSlug() : null
         );

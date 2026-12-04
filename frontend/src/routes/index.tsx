@@ -15,9 +15,9 @@ function Index() {
   // Estado para armazenar as joias que vêm do banco de dados
   const [recentProducts, setRecentProducts] = useState<Product[]>([]);
 
-  // Busca as 4 primeiras joias ao abrir a página
+  // Busca as 4 joias marcadas como lançamento ao abrir a página
   useEffect(() => {
-    getProducts(0, 4)
+    getProducts({ page: 0, size: 4, featured: true })
       .then((page) => setRecentProducts(page.content))
       .catch((err) => console.error("Erro ao carregar lançamentos:", err));
   }, []);

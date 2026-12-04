@@ -17,6 +17,7 @@ export interface Product {
   imageUrl: string;
   stockQuantity: number;
   isActive: boolean;
+  isFeatured?: boolean;
   categoryName: string;
   categorySlug: string;
 }

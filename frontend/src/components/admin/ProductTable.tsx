@@ -8,6 +8,7 @@ export interface Product {
   stockQuantity: number;
   imageUrl: string | null;
   isActive: boolean;
+  isFeatured?: boolean;
   categoryName: string | null;
 }
 
@@ -62,9 +63,16 @@ export function ProductTable({ produtos, loading, onActivate, onDeactivate }: Pr
                 R$ {(produto.priceCents / 100).toFixed(2).replace('.', ',')}
               </td>
               <td className="px-6 py-4 whitespace-nowrap">
-                <span className={`px-2 py-1 text-xs font-semibold rounded-full ${produto.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
-                  {produto.isActive ? 'Ativo' : 'Inativo'}
-                </span>
+                <div className="flex items-center gap-1.5">
+                  <span className={`px-2 py-1 text-xs font-semibold rounded-full ${produto.isActive ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}>
+                    {produto.isActive ? 'Ativo' : 'Inativo'}
+                  </span>
+                  {produto.isFeatured && (
+                    <span className="px-2 py-1 text-xs font-semibold rounded-full bg-amber-100 text-amber-800">
+                      Lançamento
+                    </span>
+                  )}
+                </div>
               </td>
               <td className="px-6 py-4 whitespace-nowrap text-right text-sm font-medium space-x-3">
                 <Link to="/admin/produtos/$id/editar" params={{ id: produto.id }} className="text-indigo-600 hover:text-indigo-900">

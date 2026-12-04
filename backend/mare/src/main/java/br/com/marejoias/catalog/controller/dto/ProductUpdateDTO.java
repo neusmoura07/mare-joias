@@ -23,5 +23,7 @@ public record ProductUpdateDTO(
         @PositiveOrZero(message = "O preço não pode ser negativo")
         Integer priceCents,
 
-        String imageUrl
+        String imageUrl,
+
+        Boolean isFeatured
 ) {}
