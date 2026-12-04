@@ -114,6 +114,15 @@ beforeEach(() => {
 });
 
 describe("SiteHeader — indicador de usuário", () => {
+  it("não renderiza a faixa superior de frete grátis", async () => {
+    renderHeader();
+
+    await screen.findAllByRole("link", { name: "Entrar" });
+
+    expect(screen.queryByText(/Frete grátis/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/R\$ 399/)).not.toBeInTheDocument();
+  });
+
   it("exibe Entrar (e não Sair) quando deslogado", async () => {
     renderHeader();
 
