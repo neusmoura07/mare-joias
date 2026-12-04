@@ -1,6 +1,7 @@
 package br.com.marejoias.bdd;
 
 import br.com.marejoias.catalog.repository.CategoryRepository;
+import br.com.marejoias.catalog.repository.MaterialRepository;
 import br.com.marejoias.catalog.repository.ProductRepository;
 import br.com.marejoias.catalog.repository.ProductSizeRepository;
 import br.com.marejoias.checkout.repository.OrderItemRepository;
@@ -20,6 +21,9 @@ public class DatabaseHooks {
 
     @Autowired
     private CategoryRepository categoryRepository;
+
+    @Autowired
+    private MaterialRepository materialRepository;
 
     @Autowired
     private ProductRepository productRepository;
@@ -44,6 +48,7 @@ public class DatabaseHooks {
         productSizeRepository.deleteAll();
         productRepository.deleteAll();
         categoryRepository.deleteAll();
+        materialRepository.deleteAll();
 
         // 4. Por fim, apagar Endereços e Utilizadores
         addressRepository.deleteAll();

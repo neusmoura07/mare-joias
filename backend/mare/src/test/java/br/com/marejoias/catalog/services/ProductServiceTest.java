@@ -6,15 +6,18 @@ import br.com.marejoias.catalog.controller.dto.ProductSizeCreateDTO;
 import br.com.marejoias.catalog.controller.dto.ProductUpdateDTO;
 import br.com.marejoias.catalog.controller.dto.StockUpdateDTO;
 import br.com.marejoias.catalog.domain.entity.Category;
+import br.com.marejoias.catalog.domain.entity.Material;
 import br.com.marejoias.catalog.domain.entity.Product;
 import br.com.marejoias.catalog.domain.entity.ProductSize;
 import br.com.marejoias.catalog.exception.DuplicateSkuException;
 import br.com.marejoias.catalog.exception.DuplicateSlugException;
 import br.com.marejoias.catalog.repository.CategoryRepository;
+import br.com.marejoias.catalog.repository.MaterialRepository;
 import br.com.marejoias.catalog.repository.ProductRepository;
 import br.com.marejoias.catalog.repository.ProductSizeRepository;
 import br.com.marejoias.catalog.service.ImageStorageService;
 import br.com.marejoias.catalog.service.ProductService;
+import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -43,6 +46,9 @@ class ProductServiceTest {
 
     @Mock
     private CategoryRepository categoryRepository;
+
+    @Mock
+    private MaterialRepository materialRepository;
 
     @Mock
     private ProductSizeRepository productSizeRepository;
@@ -137,7 +143,7 @@ class ProductServiceTest {
         UUID categoryId = UUID.randomUUID();
         Category categoria = Category.builder().id(categoryId).name("Anéis").slug("aneis").build();
         ProductCreateDTO dto = new ProductCreateDTO(categoryId, "SKU-1", "Anel Novo", "anel-novo",
-                "desc", "prata", 10000, "img.png", 5);
+                "desc", "prata", null, 10000, "img.png", 5);
 
         when(productRepository.existsBySku("SKU-1")).thenReturn(false);
         when(productRepository.existsBySlug("anel-novo")).thenReturn(false);
@@ -155,7 +161,7 @@ class ProductServiceTest {
     @DisplayName("Deve lançar exceção ao criar produto com SKU duplicado")
     void shouldThrowWhenCreatingProductWithDuplicateSku() {
         ProductCreateDTO dto = new ProductCreateDTO(UUID.randomUUID(), "SKU-DUP", "Anel", "anel",
-                null, null, 1000, null, 1);
+                null, null, null, 1000, null, 1);
 
         when(productRepository.existsBySku("SKU-DUP")).thenReturn(true);
 
@@ -167,7 +173,7 @@ class ProductServiceTest {
     @DisplayName("Deve lançar exceção ao criar produto com slug duplicado")
     void shouldThrowWhenCreatingProductWithDuplicateSlug() {
         ProductCreateDTO dto = new ProductCreateDTO(UUID.randomUUID(), "SKU-1", "Anel", "anel-dup",
-                null, null, 1000, null, 1);
+                null, null, null, 1000, null, 1);
 
         when(productRepository.existsBySku("SKU-1")).thenReturn(false);
         when(productRepository.existsBySlug("anel-dup")).thenReturn(true);
@@ -183,7 +189,7 @@ class ProductServiceTest {
         UUID categoryId = UUID.randomUUID();
         Product produto = Product.builder().id(productId).name("Antigo").build();
         Category categoria = Category.builder().id(categoryId).build();
-        ProductUpdateDTO dto = new ProductUpdateDTO(categoryId, "Novo Nome", "nova desc", "ouro", 20000, "novo.png");
+        ProductUpdateDTO dto = new ProductUpdateDTO(categoryId, "Novo Nome", "nova desc", "ouro", null, 20000, "novo.png");
 
         when(productRepository.findById(productId)).thenReturn(Optional.of(produto));
         when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(categoria));
@@ -191,8 +197,98 @@ class ProductServiceTest {
         productService.updateProduct(productId, dto);
 
         assertEquals("Novo Nome", produto.getName());
+        assertEquals("ouro", produto.getMaterial());
+        assertNull(produto.getMaterialRef());
         assertEquals(20000, produto.getPriceCents());
         verify(productRepository, times(1)).save(produto);
+    }
+
+    @Test
+    @DisplayName("Deve criar produto vinculando materialId e sincronizando nome do material")
+    void shouldCreateProductWithMaterialId() {
+        UUID categoryId = UUID.randomUUID();
+        UUID materialId = UUID.randomUUID();
+        Category categoria = Category.builder().id(categoryId).name("Anéis").slug("aneis").build();
+        Material material = Material.builder().id(materialId).name("Prata 925").slug("prata-925").isActive(true).build();
+        ProductCreateDTO dto = new ProductCreateDTO(categoryId, "SKU-MAT", "Anel Prata", "anel-prata",
+                "desc", null, materialId, 10000, "img.png", 5);
+
+        when(productRepository.existsBySku("SKU-MAT")).thenReturn(false);
+        when(productRepository.existsBySlug("anel-prata")).thenReturn(false);
+        when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(categoria));
+        when(materialRepository.findById(materialId)).thenReturn(Optional.of(material));
+        when(productRepository.save(any(Product.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        Product result = productService.createProduct(dto);
+
+        assertEquals("Prata 925", result.getMaterial());
+        assertEquals(material, result.getMaterialRef());
+    }
+
+    @Test
+    @DisplayName("Deve lançar EntityNotFoundException ao criar produto com materialId inexistente")
+    void shouldThrowWhenCreatingProductWithNonExistentMaterialId() {
+        UUID categoryId = UUID.randomUUID();
+        UUID materialId = UUID.randomUUID();
+        Category categoria = Category.builder().id(categoryId).name("Anéis").slug("aneis").build();
+        ProductCreateDTO dto = new ProductCreateDTO(categoryId, "SKU-MAT", "Anel Prata", "anel-prata",
+                "desc", null, materialId, 10000, "img.png", 5);
+
+        when(productRepository.existsBySku("SKU-MAT")).thenReturn(false);
+        when(productRepository.existsBySlug("anel-prata")).thenReturn(false);
+        when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(categoria));
+        when(materialRepository.findById(materialId)).thenReturn(Optional.empty());
+
+        assertThrows(EntityNotFoundException.class, () -> productService.createProduct(dto));
+        verify(productRepository, never()).save(any());
+    }
+
+    @Test
+    @DisplayName("Deve atualizar produto vinculando materialId e sincronizando nome do material")
+    void shouldUpdateProductWithMaterialId() {
+        UUID productId = UUID.randomUUID();
+        UUID categoryId = UUID.randomUUID();
+        UUID materialId = UUID.randomUUID();
+        Product produto = Product.builder().id(productId).name("Antigo").material("Legado").build();
+        Category categoria = Category.builder().id(categoryId).build();
+        Material material = Material.builder().id(materialId).name("Ouro 18k").slug("ouro-18k").isActive(true).build();
+        ProductUpdateDTO dto = new ProductUpdateDTO(categoryId, "Novo Nome", "nova desc", null, materialId, 20000, "novo.png");
+
+        when(productRepository.findById(productId)).thenReturn(Optional.of(produto));
+        when(categoryRepository.findById(categoryId)).thenReturn(Optional.of(categoria));
+        when(materialRepository.findById(materialId)).thenReturn(Optional.of(material));
+
+        productService.updateProduct(productId, dto);
+
+        assertEquals("Ouro 18k", produto.getMaterial());
+        assertEquals(material, produto.getMaterialRef());
+        verify(productRepository, times(1)).save(produto);
+    }
+
+    @Test
+    @DisplayName("Deve retornar materialId e nome do material no detalhe quando materialRef estiver associado")
+    void shouldReturnMaterialIdInProductDetailWhenMaterialRefExists() {
+        UUID productId = UUID.randomUUID();
+        UUID materialId = UUID.randomUUID();
+        Category categoria = Category.builder().id(UUID.randomUUID()).name("Anéis").slug("aneis").build();
+        Material material = Material.builder().id(materialId).name("Prata 925").slug("prata-925").isActive(true).build();
+        Product produto = Product.builder()
+                .id(productId)
+                .name("Anel Solitário")
+                .slug("anel-solitario")
+                .category(categoria)
+                .material("Legado")
+                .materialRef(material)
+                .isActive(true)
+                .build();
+
+        when(productRepository.findById(productId)).thenReturn(Optional.of(produto));
+        when(productSizeRepository.findByProductId(productId)).thenReturn(List.of());
+
+        ProductDetailDTO result = productService.getProductDetailById(productId);
+
+        assertEquals("Prata 925", result.material());
+        assertEquals(materialId, result.materialId());
     }
 
     @Test

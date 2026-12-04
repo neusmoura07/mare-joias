@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { httpPost } from '@/lib/http'
 import { LoadingOverlay } from '@/components/ui/spinner'
 import { getCategories, type CategoryDto } from '@/services/categoryService'
+import { getMaterials, type MaterialDto } from '@/services/materialService'
 
 export const Route = createFileRoute('/admin/produtos/novo')({
   component: NovoProdutoAdmin,
@@ -13,14 +14,16 @@ function NovoProdutoAdmin() {
 
   const [categories, setCategories] = useState<CategoryDto[]>([])
   const [categoriesError, setCategoriesError] = useState('')
+  const [materials, setMaterials] = useState<MaterialDto[]>([])
+  const [materialsError, setMaterialsError] = useState('')
 
   const [formData, setFormData] = useState({
     categoryId: '',
+    materialId: '',
     sku: '',
     name: '',
     slug: '',
     description: '',
-    material: 'Prata 925',
     priceCents: 0,
     stockQuantity: 0,
     imageUrl: '', // Vai vazio, a imagem será adicionada no passo 2
@@ -58,6 +61,35 @@ function NovoProdutoAdmin() {
     }
   }, [])
 
+  // Popula o seletor com os materiais ativos vindos da API.
+  useEffect(() => {
+    let cancelled = false
+
+    const loadMaterials = async () => {
+      try {
+        const data = await getMaterials()
+        if (cancelled) return
+
+        setMaterials(data)
+        setFormData((prev) =>
+          prev.materialId || data.length === 0 ? prev : { ...prev, materialId: data[0]!.id }
+        )
+      } catch (error) {
+        if (!cancelled) {
+          setMaterialsError(
+            error instanceof Error ? error.message : 'Não foi possível carregar os materiais.'
+          )
+        }
+      }
+    }
+
+    void loadMaterials()
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target
     setFormData((prev) => ({
@@ -73,7 +105,11 @@ function NovoProdutoAdmin() {
 
     try {
       // Captura o produto recém-criado devolvido pelo Spring Boot
-      const produtoCriado = await httpPost<{ id: string }>('/products', formData, {
+      const payload = {
+        ...formData,
+        materialId: formData.materialId || null,
+      }
+      const produtoCriado = await httpPost<{ id: string }>('/products', payload, {
         auth: true,
         errorMessage: 'Falha ao guardar a joia.',
       })
@@ -150,7 +186,25 @@ function NovoProdutoAdmin() {
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700">Material</label>
-            <input required type="text" name="material" value={formData.material} onChange={handleChange} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm border p-2" />
+            <select
+              required
+              name="materialId"
+              value={formData.materialId}
+              onChange={handleChange}
+              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm border p-2"
+            >
+              {materials.length === 0 && (
+                <option value="">
+                  {materialsError ? 'Erro ao carregar materiais' : 'A carregar materiais...'}
+                </option>
+              )}
+              {materials.map((material) => (
+                <option key={material.id} value={material.id}>
+                  {material.name}
+                </option>
+              ))}
+            </select>
+            {materialsError && <p className="mt-1 text-xs text-red-600">{materialsError}</p>}
           </div>
         </div>
 

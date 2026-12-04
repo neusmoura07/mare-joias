@@ -20,6 +20,11 @@ public class CatalogExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("message", ex.getMessage()));
     }
 
+    @ExceptionHandler(DuplicateMaterialNameException.class)
+    public ResponseEntity<Map<String, String>> handleDuplicateMaterialName(DuplicateMaterialNameException ex) {
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("message", ex.getMessage()));
+    }
+
     @ExceptionHandler(InvalidImageException.class)
     public ResponseEntity<Map<String, String>> handleInvalidImage(InvalidImageException ex) {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(Map.of("message", ex.getMessage()));

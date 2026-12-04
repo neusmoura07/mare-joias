@@ -23,6 +23,8 @@ public record ProductCreateDTO(
 
         String material,
 
+        UUID materialId,
+
         @NotNull(message = "O preço é obrigatório")
         @PositiveOrZero(message = "O preço não pode ser negativo")
         Integer priceCents,

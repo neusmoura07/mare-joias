@@ -10,6 +10,7 @@ public record ProductDetailDTO(
         String slug,
         String description,
         String material,
+        UUID materialId,
         Integer priceCents,
         String imageUrl,
         Integer stockQuantity,

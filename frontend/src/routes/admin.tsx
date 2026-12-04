@@ -150,6 +150,12 @@ function AdminLayout() {
           >
             Categorias
           </Link>
+          <Link
+            to="/admin/materiais"
+            className="block px-4 py-2 rounded-md hover:bg-slate-800 [&.active]:bg-slate-800 [&.active]:text-yellow-500 transition-colors"
+          >
+            Materiais
+          </Link>
         </nav>
 
         <div className="p-4">
