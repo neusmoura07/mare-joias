@@ -40,7 +40,7 @@ function ListaProdutosAdmin() {
         errorMessage: 'Erro ao inativar a joia.',
       })
 
-      setProdutos(produtos.map(p => p.id === productId ? { ...p, isActive: false } : p))
+      setProdutos(prev => prev.map(p => p.id === productId ? { ...p, isActive: false } : p))
     } catch (error) {
       alert(error instanceof Error ? error.message : 'Erro de comunicação com o servidor.')
     }
@@ -53,7 +53,7 @@ function ListaProdutosAdmin() {
         errorMessage: 'Erro ao ativar a joia.',
       })
 
-      setProdutos(produtos.map(p => p.id === productId ? { ...p, isActive: true } : p))
+      setProdutos(prev => prev.map(p => p.id === productId ? { ...p, isActive: true } : p))
     } catch (error) {
       alert(error instanceof Error ? error.message : 'Erro de comunicação com o servidor.')
     }
@@ -61,10 +61,16 @@ function ListaProdutosAdmin() {
 
   return (
     <div className="p-8">
-      <div className="flex justify-between items-center mb-6">
-        <h1 className="text-3xl font-bold text-slate-800">Catálogo de Joias</h1>
-        <Link 
-          to="/admin/produtos/novo" 
+      <div className="flex flex-wrap justify-between items-center gap-4 mb-6">
+        <div>
+          <h1 className="text-3xl font-bold text-slate-800">Catálogo de Joias</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            {produtos.length} joia{produtos.length === 1 ? '' : 's'} · use a busca para localizar por
+            nome ou SKU e filtre por status.
+          </p>
+        </div>
+        <Link
+          to="/admin/produtos/novo"
           className="bg-slate-900 text-white px-4 py-2 rounded-md hover:bg-slate-800 transition-colors"
         >
           + Nova Joia
