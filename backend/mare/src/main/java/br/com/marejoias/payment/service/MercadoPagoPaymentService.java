@@ -18,6 +18,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -52,7 +53,7 @@ public class MercadoPagoPaymentService {
                     + "&status=approved&payment_id=DEV-" + System.currentTimeMillis();
         }
 
-        List<PreferenceItemRequest> preferenceItems = items.stream().map(item -> {
+        List<PreferenceItemRequest> preferenceItems = new ArrayList<>(items.stream().map(item -> {
             BigDecimal precoUnitario = new BigDecimal(item.getUnitPriceCentsSnapshot())
                     .divide(new BigDecimal(100));
 
@@ -63,7 +64,22 @@ public class MercadoPagoPaymentService {
                     .unitPrice(precoUnitario)
                     .currencyId("BRL")
                     .build();
-        }).toList();
+        }).toList());
+
+        // O total do pedido já inclui o frete; o item precisa existir na preferência
+        // para que a soma dos itens bata com totalAmountCents no Mercado Pago.
+        if (order.getShippingFeeCents() != null && order.getShippingFeeCents() > 0) {
+            BigDecimal freteUnitario = new BigDecimal(order.getShippingFeeCents())
+                    .divide(new BigDecimal(100));
+
+            preferenceItems.add(PreferenceItemRequest.builder()
+                    .id("frete")
+                    .title("Frete")
+                    .quantity(1)
+                    .unitPrice(freteUnitario)
+                    .currencyId("BRL")
+                    .build());
+        }
 
         PreferenceBackUrlsRequest backUrls = PreferenceBackUrlsRequest.builder()
                 .success(successUrl)

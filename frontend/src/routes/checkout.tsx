@@ -11,6 +11,7 @@ import {
   getCustomerAddresses,
   type AddressDto,
 } from "@/services/api";
+import { getShippingQuote, type ShippingQuoteDto } from "@/services/shippingService";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -46,6 +47,10 @@ function CheckoutPage() {
   const [savedAddresses, setSavedAddresses] = useState<AddressDto[]>([]);
   const [addressesLoading, setAddressesLoading] = useState(true);
   const [selectedAddressId, setSelectedAddressId] = useState<string>(NEW_ADDRESS_OPTION);
+  const [newZipCode, setNewZipCode] = useState("");
+  const [shippingQuote, setShippingQuote] = useState<ShippingQuoteDto | null>(null);
+  const [shippingLoading, setShippingLoading] = useState(false);
+  const [shippingError, setShippingError] = useState<string | null>(null);
 
   useEffect(() => {
     const session = getAuthSession();
@@ -87,9 +92,59 @@ function CheckoutPage() {
 
   const usingSavedAddress = selectedAddressId !== NEW_ADDRESS_OPTION;
 
+  const selectedSavedAddress = savedAddresses.find((address) => address.id === selectedAddressId);
+  const quoteZipCode = usingSavedAddress ? (selectedSavedAddress?.zipCode ?? "") : newZipCode;
+  const quoteZipDigits = quoteZipCode.replace(/\D/g, "");
+
+  // Consulta o frete no servidor sempre que houver um CEP completo (endereço salvo ou digitado).
+  useEffect(() => {
+    if (quoteZipDigits.length !== 8) {
+      setShippingQuote(null);
+      setShippingError(null);
+      setShippingLoading(false);
+      return;
+    }
+
+    let active = true;
+    setShippingLoading(true);
+    setShippingError(null);
+
+    getShippingQuote(quoteZipDigits)
+      .then((quote) => {
+        if (active) setShippingQuote(quote);
+      })
+      .catch((err: unknown) => {
+        if (!active) return;
+
+        setShippingQuote(null);
+        setShippingError(
+          err instanceof Error
+            ? err.message
+            : "Não foi possível calcular o frete para este CEP."
+        );
+      })
+      .finally(() => {
+        if (active) setShippingLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [quoteZipDigits]);
+
+  const shippingAvailable = shippingQuote?.available === true && shippingQuote.feeCents != null;
+  const shippingUnavailable = shippingQuote !== null && !shippingQuote.available;
+  const shippingFeeCents = shippingAvailable ? (shippingQuote?.feeCents ?? 0) : 0;
+  const checkoutTotal = subtotal + shippingFeeCents / 100;
+
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!items.length) return;
+
+    if (shippingUnavailable) {
+      setError("O CEP informado está fora da área de entrega. Altere o endereço para continuar.");
+      return;
+    }
 
     setLoading(true);
     setError(null);
@@ -270,7 +325,12 @@ function CheckoutPage() {
                     <div className="sm:col-span-2">
                       <Field label="Nome completo" name="name" placeholder="Quem irá receber?" />
                     </div>
-                    <Field label="CEP" name="zip" placeholder="00000-000" />
+                    <Field
+                      label="CEP"
+                      name="zip"
+                      placeholder="00000-000"
+                      onChange={(event) => setNewZipCode(event.target.value)}
+                    />
                     <Field label="Estado" name="state" placeholder="AL" maxLength={2} />
                     <div className="sm:col-span-2">
                       <Field
@@ -327,11 +387,35 @@ function CheckoutPage() {
               </div>
               <div className="mt-3 flex justify-between text-sm">
                 <span>Frete</span>
-                <span className="text-gold">Grátis</span>
+                {shippingLoading ? (
+                  <span className="inline-flex items-center gap-2 text-primary-foreground/70">
+                    <Spinner size="sm" className="text-gold" /> A calcular...
+                  </span>
+                ) : shippingAvailable ? (
+                  <span className="text-gold">{formatCurrency(shippingFeeCents / 100)}</span>
+                ) : shippingUnavailable ? (
+                  <span className="text-red-300">Indisponível</span>
+                ) : (
+                  <span className="text-primary-foreground/60">Informe o CEP</span>
+                )}
               </div>
+              {shippingAvailable && shippingQuote && (
+                <p className="mt-2 text-xs text-primary-foreground/60">
+                  Entrega em {shippingQuote.cityName} - {shippingQuote.state}
+                </p>
+              )}
+              {shippingUnavailable && (
+                <p
+                  role="alert"
+                  className="mt-3 rounded-md border border-red-300/60 bg-red-500/15 px-3 py-2 text-xs font-medium text-red-100"
+                >
+                  {shippingQuote?.message ?? "Este CEP está fora da área de entrega."}
+                </p>
+              )}
+              {shippingError && <p className="mt-3 text-xs text-red-200">{shippingError}</p>}
               <div className="mt-5 flex justify-between border-t border-primary-foreground/15 pt-5 text-lg font-bold">
                 <span>Total</span>
-                <span>{formatCurrency(subtotal)}</span>
+                <span>{formatCurrency(checkoutTotal)}</span>
               </div>
             </div>
             <Button
@@ -339,7 +423,7 @@ function CheckoutPage() {
               variant="gold"
               size="lg"
               className="mt-7 w-full text-black hover:bg-gold/90"
-              disabled={loading}
+              disabled={loading || shippingUnavailable}
             >
               {loading ? (
                 <>

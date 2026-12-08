@@ -15,9 +15,11 @@ import br.com.marejoias.customer.repository.AddressRepository;
 import br.com.marejoias.identity.domain.entity.User;
 import br.com.marejoias.identity.repository.UserRepository;
 import br.com.marejoias.payment.service.MercadoPagoPaymentService;
+import br.com.marejoias.shipping.service.ShippingService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
@@ -51,6 +53,8 @@ class CheckoutServiceTest {
     private AddressRepository addressRepository;
     @Mock
     private MercadoPagoPaymentService paymentService;
+    @Mock
+    private ShippingService shippingService;
 
     @InjectMocks
     private CheckoutService checkoutService;
@@ -65,6 +69,7 @@ class CheckoutServiceTest {
         return Address.builder()
                 .id(UUID.randomUUID())
                 .street("Rua das Joias, 100")
+                .zipCode("57000-000")
                 .user(user)
                 .build();
     }
@@ -99,6 +104,7 @@ class CheckoutServiceTest {
         when(userRepository.findByEmail(USER_EMAIL)).thenReturn(Optional.of(user));
         when(addressRepository.findById(addressId)).thenReturn(Optional.of(address));
         when(productSizeRepository.findByIdForUpdate(sizeId)).thenReturn(Optional.of(productSize));
+        when(shippingService.calculateRequiredFeeCents(address.getZipCode())).thenReturn(700);
         stubOrderIdOnSave();
         when(paymentService.createPaymentPreference(any(Order.class), anyList())).thenReturn(fakePaymentUrl);
 
@@ -115,8 +121,52 @@ class CheckoutServiceTest {
         verify(productSizeRepository, never()).findById(any());
         verify(productSizeRepository, times(1)).saveAll(any());
         verify(orderItemRepository, times(1)).saveAll(any());
-        verify(orderRepository, atLeastOnce()).save(any(Order.class));
+
+        // O frete calculado no servidor é somado ao total do pedido
+        ArgumentCaptor<Order> orderCaptor = ArgumentCaptor.forClass(Order.class);
+        verify(orderRepository, atLeastOnce()).save(orderCaptor.capture());
+        Order savedOrder = orderCaptor.getAllValues().get(0);
+        assertEquals(700, savedOrder.getShippingFeeCents());
+        assertEquals(30700, savedOrder.getTotalAmountCents());
+
         verify(paymentService, times(1)).createPaymentPreference(any(Order.class), anyList());
+    }
+
+    @Test
+    @DisplayName("Deve impedir o checkout e não baixar estoque quando o CEP estiver fora da área de entrega")
+    void shouldAbortCheckoutWhenZipCodeIsOutsideCoverage() {
+        UUID addressId = UUID.randomUUID();
+        UUID sizeId = UUID.randomUUID();
+
+        User user = userWithId(UUID.randomUUID());
+        Address address = addressOwnedBy(user);
+
+        Product product = Product.builder().name("Anel de Prata").priceCents(15000).build();
+        ProductSize productSize = ProductSize.builder()
+                .id(sizeId).product(product).sizeName("18").stockQuantity(10).build();
+
+        CheckoutRequestDTO requestDto = new CheckoutRequestDTO(
+                addressId,
+                List.of(new CheckoutItemDTO(sizeId, 1))
+        );
+
+        when(userRepository.findByEmail(USER_EMAIL)).thenReturn(Optional.of(user));
+        when(addressRepository.findById(addressId)).thenReturn(Optional.of(address));
+        when(shippingService.calculateRequiredFeeCents(address.getZipCode()))
+                .thenThrow(new IllegalStateException(ShippingService.NOT_COVERED_MESSAGE));
+
+        IllegalStateException exception = assertThrows(IllegalStateException.class,
+                () -> checkoutService.processCheckout(USER_EMAIL, requestDto));
+
+        assertEquals(ShippingService.NOT_COVERED_MESSAGE, exception.getMessage());
+        assertEquals(10, productSize.getStockQuantity());
+
+        // A validação de cobertura acontece antes de qualquer efeito colateral
+        verify(productSizeRepository, never()).findByIdForUpdate(any());
+        verify(productSizeRepository, never()).saveAll(any());
+        verify(orderRepository, never()).save(any(Order.class));
+        verify(orderItemRepository, never()).saveAll(any());
+        verify(paymentService, never()).createPaymentPreference(any(), any());
     }
 
     @Test

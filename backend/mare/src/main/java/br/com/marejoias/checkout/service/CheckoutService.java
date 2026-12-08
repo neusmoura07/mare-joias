@@ -15,6 +15,7 @@ import br.com.marejoias.customer.repository.AddressRepository;
 import br.com.marejoias.identity.domain.entity.User;
 import br.com.marejoias.identity.repository.UserRepository;
 import br.com.marejoias.payment.service.MercadoPagoPaymentService;
+import br.com.marejoias.shipping.service.ShippingService;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.AccessDeniedException;
@@ -41,6 +42,9 @@ public class CheckoutService {
     // Injetamos o nosso novo serviço especialista
     private final MercadoPagoPaymentService paymentService;
 
+    // O frete é sempre calculado no servidor a partir do CEP do endereço escolhido
+    private final ShippingService shippingService;
+
     @Transactional
     public CheckoutResponseDTO processCheckout(String userEmail, CheckoutRequestDTO request) {
 
@@ -54,6 +58,9 @@ public class CheckoutService {
         if (address.getUser() == null || !address.getUser().getId().equals(user.getId())) {
             throw new AccessDeniedException("Endereço não pertence ao usuário autenticado.");
         }
+
+        // Valida a cobertura de entrega antes de mexer no estoque; fora da área => 422
+        int shippingFeeCents = shippingService.calculateRequiredFeeCents(address.getZipCode());
 
         List<OrderItem> itemsToSave = new ArrayList<>();
         int totalGeralCents = 0;
@@ -99,8 +106,8 @@ public class CheckoutService {
         Order order = Order.builder()
                 .user(user)
                 .status(OrderStatus.PENDING)
-                .totalAmountCents(totalGeralCents)
-                .shippingFeeCents(0)
+                .totalAmountCents(totalGeralCents + shippingFeeCents)
+                .shippingFeeCents(shippingFeeCents)
                 .shippingAddress(address.getStreet())
                 .build();
 
