@@ -21,6 +21,7 @@ import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminCategoriasRouteImport } from './routes/admin.categorias'
 import { Route as AdminMateriaisRouteImport } from './routes/admin.materiais'
 import { Route as AdminVendasRouteImport } from './routes/admin.vendas'
+import { Route as AdminVitrineRouteImport } from './routes/admin.vitrine'
 import { Route as CheckoutErroRouteImport } from './routes/checkout_.erro'
 import { Route as CheckoutPendenteRouteImport } from './routes/checkout_.pendente'
 import { Route as CheckoutSucessoRouteImport } from './routes/checkout_.sucesso'
@@ -89,6 +90,11 @@ const AdminVendasRoute = AdminVendasRouteImport.update({
   path: '/vendas',
   getParentRoute: () => AdminRoute,
 } as any)
+const AdminVitrineRoute = AdminVitrineRouteImport.update({
+  id: '/vitrine',
+  path: '/vitrine',
+  getParentRoute: () => AdminRoute,
+} as any)
 const CheckoutErroRoute = CheckoutErroRouteImport.update({
   id: '/checkout_/erro',
   path: '/checkout/erro',
@@ -137,6 +143,7 @@ export interface FileRoutesByFullPath {
   '/admin/categorias': typeof AdminCategoriasRoute
   '/admin/materiais': typeof AdminMateriaisRoute
   '/admin/vendas': typeof AdminVendasRoute
+  '/admin/vitrine': typeof AdminVitrineRoute
   '/checkout/erro': typeof CheckoutErroRoute
   '/checkout/pendente': typeof CheckoutPendenteRoute
   '/checkout/sucesso': typeof CheckoutSucessoRoute
@@ -157,6 +164,7 @@ export interface FileRoutesByTo {
   '/admin/categorias': typeof AdminCategoriasRoute
   '/admin/materiais': typeof AdminMateriaisRoute
   '/admin/vendas': typeof AdminVendasRoute
+  '/admin/vitrine': typeof AdminVitrineRoute
   '/checkout/erro': typeof CheckoutErroRoute
   '/checkout/pendente': typeof CheckoutPendenteRoute
   '/checkout/sucesso': typeof CheckoutSucessoRoute
@@ -179,6 +187,7 @@ export interface FileRoutesById {
   '/admin/categorias': typeof AdminCategoriasRoute
   '/admin/materiais': typeof AdminMateriaisRoute
   '/admin/vendas': typeof AdminVendasRoute
+  '/admin/vitrine': typeof AdminVitrineRoute
   '/checkout_/erro': typeof CheckoutErroRoute
   '/checkout_/pendente': typeof CheckoutPendenteRoute
   '/checkout_/sucesso': typeof CheckoutSucessoRoute
@@ -202,6 +211,7 @@ export interface FileRouteTypes {
     | '/admin/categorias'
     | '/admin/materiais'
     | '/admin/vendas'
+    | '/admin/vitrine'
     | '/checkout/erro'
     | '/checkout/pendente'
     | '/checkout/sucesso'
@@ -222,6 +232,7 @@ export interface FileRouteTypes {
     | '/admin/categorias'
     | '/admin/materiais'
     | '/admin/vendas'
+    | '/admin/vitrine'
     | '/checkout/erro'
     | '/checkout/pendente'
     | '/checkout/sucesso'
@@ -243,6 +254,7 @@ export interface FileRouteTypes {
     | '/admin/categorias'
     | '/admin/materiais'
     | '/admin/vendas'
+    | '/admin/vitrine'
     | '/checkout_/erro'
     | '/checkout_/pendente'
     | '/checkout_/sucesso'
@@ -354,6 +366,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminVendasRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/vitrine': {
+      id: '/admin/vitrine'
+      path: '/vitrine'
+      fullPath: '/admin/vitrine'
+      preLoaderRoute: typeof AdminVitrineRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/checkout_/erro': {
       id: '/checkout_/erro'
       path: '/checkout/erro'
@@ -410,6 +429,7 @@ interface AdminRouteChildren {
   AdminCategoriasRoute: typeof AdminCategoriasRoute
   AdminMateriaisRoute: typeof AdminMateriaisRoute
   AdminVendasRoute: typeof AdminVendasRoute
+  AdminVitrineRoute: typeof AdminVitrineRoute
   AdminIndexRoute: typeof AdminIndexRoute
   AdminProdutosNovoRoute: typeof AdminProdutosNovoRoute
   AdminProdutosIndexRoute: typeof AdminProdutosIndexRoute
@@ -420,6 +440,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminCategoriasRoute: AdminCategoriasRoute,
   AdminMateriaisRoute: AdminMateriaisRoute,
   AdminVendasRoute: AdminVendasRoute,
+  AdminVitrineRoute: AdminVitrineRoute,
   AdminIndexRoute: AdminIndexRoute,
   AdminProdutosNovoRoute: AdminProdutosNovoRoute,
   AdminProdutosIndexRoute: AdminProdutosIndexRoute,
