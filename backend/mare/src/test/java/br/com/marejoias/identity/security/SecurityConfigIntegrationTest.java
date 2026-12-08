@@ -1,15 +1,19 @@
 package br.com.marejoias.identity.security;
 
 import br.com.marejoias.catalog.controller.CategoryController;
+import br.com.marejoias.catalog.controller.HeroConfigController;
 import br.com.marejoias.catalog.controller.MaterialController;
 import br.com.marejoias.catalog.controller.ProductController;
 import br.com.marejoias.catalog.controller.dto.CategoryResponseDTO;
+import br.com.marejoias.catalog.controller.dto.HeroConfigDTO;
+import br.com.marejoias.catalog.controller.dto.HeroConfigUpdateDTO;
 import br.com.marejoias.catalog.controller.dto.MaterialResponseDTO;
 import br.com.marejoias.catalog.controller.dto.ProductCreateDTO;
 import br.com.marejoias.catalog.domain.entity.Category;
 import br.com.marejoias.catalog.domain.entity.Material;
 import br.com.marejoias.catalog.domain.entity.Product;
 import br.com.marejoias.catalog.service.CategoryService;
+import br.com.marejoias.catalog.service.HeroConfigService;
 import br.com.marejoias.catalog.service.MaterialService;
 import br.com.marejoias.catalog.service.ProductService;
 import br.com.marejoias.checkout.controller.OrderQueryController;
@@ -28,6 +32,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
@@ -37,6 +42,7 @@ import java.util.UUID;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -48,7 +54,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * sem {@code addFilters = false}. Os tokens são gerados pelo TokenService real e o
  * SecurityFilter resolve o utilizador a partir do UserRepository (mockado).
  */
-@WebMvcTest(controllers = {ProductController.class, OrderQueryController.class, CategoryController.class, MaterialController.class})
+@WebMvcTest(controllers = {ProductController.class, OrderQueryController.class, CategoryController.class, MaterialController.class, HeroConfigController.class})
 @Import({SecurityConfig.class, SecurityFilter.class, TokenService.class})
 class SecurityConfigIntegrationTest {
 
@@ -72,6 +78,9 @@ class SecurityConfigIntegrationTest {
 
     @MockBean
     private MaterialService materialService;
+
+    @MockBean
+    private HeroConfigService heroConfigService;
 
     private User customer;
     private User admin;
@@ -400,5 +409,85 @@ class SecurityConfigIntegrationTest {
         mockMvc.perform(patch("/api/v1/materials/{id}/activate", UUID.randomUUID())
                         .header("Authorization", tokenFor(admin)))
                 .andExpect(status().isNoContent());
+    }
+
+    private HeroConfigDTO heroConfigDTO() {
+        return new HeroConfigDTO(
+                "Coleção 01 · Estado líquido",
+                "Prata em movimento.",
+                "Formas livres, brilho intenso e peças que acompanham cada versão de você.",
+                null);
+    }
+
+    @Test
+    @DisplayName("Rota pública GET /api/v1/storefront/hero deve ser acessível sem token")
+    void shouldAllowPublicHeroConfigWithoutToken() throws Exception {
+        when(heroConfigService.getHeroConfig()).thenReturn(heroConfigDTO());
+
+        mockMvc.perform(get("/api/v1/storefront/hero"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.collectionLabel").value("Coleção 01 · Estado líquido"))
+                .andExpect(jsonPath("$.title").value("Prata em movimento."));
+    }
+
+    @Test
+    @DisplayName("PUT /api/v1/admin/storefront/hero deve bloquear acesso anónimo (403)")
+    void shouldBlockAnonymousHeroUpdate() throws Exception {
+        mockMvc.perform(put("/api/v1/admin/storefront/hero")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"collectionLabel\":\"X\",\"title\":\"Y\",\"subtitle\":\"Z\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("ROLE_CUSTOMER deve ser negado ao atualizar o banner (403)")
+    void shouldForbidCustomerFromUpdatingHero() throws Exception {
+        mockMvc.perform(put("/api/v1/admin/storefront/hero")
+                        .header("Authorization", tokenFor(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"collectionLabel\":\"X\",\"title\":\"Y\",\"subtitle\":\"Z\"}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("ROLE_ADMIN deve atualizar o banner com 200")
+    void shouldAllowAdminToUpdateHero() throws Exception {
+        when(heroConfigService.updateHeroConfig(any(HeroConfigUpdateDTO.class)))
+                .thenReturn(new HeroConfigDTO("Coleção 02", "Prata que flui.", "Peças leves.", null));
+
+        mockMvc.perform(put("/api/v1/admin/storefront/hero")
+                        .header("Authorization", tokenFor(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"collectionLabel\":\"Coleção 02\",\"title\":\"Prata que flui.\",\"subtitle\":\"Peças leves.\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.collectionLabel").value("Coleção 02"))
+                .andExpect(jsonPath("$.title").value("Prata que flui."));
+    }
+
+    @Test
+    @DisplayName("ROLE_CUSTOMER deve ser negado ao enviar imagem do banner (403)")
+    void shouldForbidCustomerFromUploadingHeroImage() throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "hero.jpg", "image/jpeg", "conteudo".getBytes());
+
+        mockMvc.perform(multipart("/api/v1/admin/storefront/hero/image")
+                        .file(file)
+                        .header("Authorization", tokenFor(customer)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("ROLE_ADMIN deve enviar imagem do banner com 200")
+    void shouldAllowAdminToUploadHeroImage() throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "hero.jpg", "image/jpeg", "conteudo".getBytes());
+        when(heroConfigService.uploadHeroImage(any()))
+                .thenReturn(new HeroConfigDTO("Coleção 01", "Prata em movimento.", "Formas livres.",
+                        "https://res.cloudinary.com/demo/image/upload/v1234/hero.jpg"));
+
+        mockMvc.perform(multipart("/api/v1/admin/storefront/hero/image")
+                        .file(file)
+                        .header("Authorization", tokenFor(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.imageUrl")
+                        .value("https://res.cloudinary.com/demo/image/upload/v1234/hero.jpg"));
     }
 }

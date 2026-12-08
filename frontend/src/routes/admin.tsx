@@ -156,6 +156,17 @@ function AdminLayout() {
           >
             Materiais
           </Link>
+          <div className="pt-4 pb-2">
+            <p className="px-4 text-xs font-semibold text-slate-400 uppercase tracking-wider">
+              Loja
+            </p>
+          </div>
+          <Link
+            to="/admin/vitrine"
+            className="block px-4 py-2 rounded-md hover:bg-slate-800 [&.active]:bg-slate-800 [&.active]:text-yellow-500 transition-colors"
+          >
+            Vitrine
+          </Link>
         </nav>
 
         <div className="p-4">
