@@ -52,6 +52,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/api/v1/categories").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/materials").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/storefront/hero").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/v1/shipping/quote").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/v1/payments/webhook").permitAll()
                         .requestMatchers("/error").permitAll()
 

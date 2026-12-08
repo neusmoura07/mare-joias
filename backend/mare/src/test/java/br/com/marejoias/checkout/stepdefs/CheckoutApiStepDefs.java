@@ -15,6 +15,8 @@ import br.com.marejoias.identity.domain.entity.User;
 import br.com.marejoias.identity.domain.enums.Role;
 import br.com.marejoias.identity.repository.UserRepository;
 import br.com.marejoias.payment.service.MercadoPagoPaymentService;
+import br.com.marejoias.shipping.service.ZipCodeAddress;
+import br.com.marejoias.shipping.service.ZipCodeLookupService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.cucumber.java.Before;
 import io.cucumber.java.pt.Dado;
@@ -27,10 +29,12 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -67,6 +71,9 @@ public class CheckoutApiStepDefs {
     @Autowired
     private MercadoPagoPaymentService mercadoPagoPaymentService;
 
+    @Autowired
+    private ZipCodeLookupService zipCodeLookupService;
+
     private ResultActions resultActions;
     private UUID currentUserId;
     private UUID currentAddressId;
@@ -74,7 +81,14 @@ public class CheckoutApiStepDefs {
 
     @Before
     public void resetPaymentGatewayMock() {
-        Mockito.reset(mercadoPagoPaymentService);
+        Mockito.reset(mercadoPagoPaymentService, zipCodeLookupService);
+        when(zipCodeLookupService.lookup(anyString())).thenAnswer(invocation -> {
+            String zipCode = invocation.getArgument(0);
+            if (zipCode != null && zipCode.startsWith("57")) {
+                return Optional.of(new ZipCodeAddress("Maceió", "AL"));
+            }
+            return Optional.of(new ZipCodeAddress("São Paulo", "SP"));
+        });
     }
 
     @Dado("que estou autenticado na API como cliente")
@@ -92,7 +106,7 @@ public class CheckoutApiStepDefs {
         // 2. Criamos o Address
         Address endereco = Address.builder()
                 .street("Rua do Comércio, 123")
-                .zipCode("00000-000")
+                .zipCode("57000-000")
                 .build();
 
         // 3. Vinculamos usando o método do domínio

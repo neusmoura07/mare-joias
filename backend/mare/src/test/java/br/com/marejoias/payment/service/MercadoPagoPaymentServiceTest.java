@@ -8,6 +8,7 @@ import ch.qos.logback.classic.Level;
 import ch.qos.logback.classic.Logger;
 import ch.qos.logback.classic.spi.ILoggingEvent;
 import ch.qos.logback.core.read.ListAppender;
+import com.mercadopago.client.preference.PreferenceItemRequest;
 import com.mercadopago.client.preference.PreferenceRequest;
 import com.mercadopago.exceptions.MPApiException;
 import com.mercadopago.exceptions.MPException;
@@ -107,6 +108,52 @@ class MercadoPagoPaymentServiceTest {
 
         assertEquals(PREFERENCE_URL, url);
         assertEquals("pref-123", order.getPaymentGatewayId());
+    }
+
+    @Test
+    @DisplayName("Deve adicionar o item Frete quando shippingFeeCents for maior que zero")
+    void shouldAddFreightItemWhenShippingFeeIsPositive() {
+        Order order = order();
+        order.setShippingFeeCents(700);
+        order.setTotalAmountCents(10700);
+        Preference preference = mock(Preference.class);
+        when(preference.getId()).thenReturn("pref-123");
+        when(preference.getInitPoint()).thenReturn(PREFERENCE_URL);
+        service.preference = preference;
+
+        service.createPaymentPreference(order, items());
+
+        assertNotNull(service.lastPreferenceRequest);
+        List<PreferenceItemRequest> requestItems = service.lastPreferenceRequest.getItems();
+        assertEquals(2, requestItems.size());
+
+        PreferenceItemRequest freight = requestItems.get(1);
+        assertEquals("Frete", freight.getTitle());
+        assertEquals(1, freight.getQuantity());
+        assertEquals(0, freight.getUnitPrice().compareTo(new BigDecimal("7.00")));
+        assertEquals("BRL", freight.getCurrencyId());
+    }
+
+    @Test
+    @DisplayName("Não deve adicionar o item Frete quando shippingFeeCents for zero ou nulo")
+    void shouldNotAddFreightItemWhenShippingFeeIsNotPositive() {
+        Order order = order();
+        order.setShippingFeeCents(0);
+        Preference preference = mock(Preference.class);
+        when(preference.getId()).thenReturn("pref-123");
+        when(preference.getInitPoint()).thenReturn(PREFERENCE_URL);
+        service.preference = preference;
+
+        service.createPaymentPreference(order, items());
+
+        assertEquals(1, service.lastPreferenceRequest.getItems().size());
+        assertEquals("Anel de Prata (Tam: 18)", service.lastPreferenceRequest.getItems().get(0).getTitle());
+
+        Order nullFeeOrder = order();
+        nullFeeOrder.setShippingFeeCents(null);
+        service.createPaymentPreference(nullFeeOrder, items());
+
+        assertEquals(1, service.lastPreferenceRequest.getItems().size());
     }
 
     @Test
@@ -283,10 +330,12 @@ class MercadoPagoPaymentServiceTest {
         private MPApiException paymentApiException;
         private MPException genericException;
         private boolean createPreferenceCalled;
+        private PreferenceRequest lastPreferenceRequest;
 
         @Override
         protected Preference createPreference(PreferenceRequest preferenceRequest) throws MPException, MPApiException {
             createPreferenceCalled = true;
+            lastPreferenceRequest = preferenceRequest;
             if (preferenceApiException != null) {
                 throw preferenceApiException;
             }

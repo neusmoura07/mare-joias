@@ -11,7 +11,7 @@ Funcionalidade: API de Finalização de Compra (Checkout API)
     Quando eu enviar um POST de checkout comprando 2 unidades da "Aliança de Ouro" tamanho "18"
     Então a API deve processar o pedido com sucesso
     E o pedido deve ser salvo na base de dados com o status "PENDING"
-    E o valor total do pedido deve ser calculado como 100000 centavos
+    E o valor total do pedido deve ser calculado como 100700 centavos
     E o estoque do tamanho "18" do produto deve ser atualizado para 3 unidades
 
   Cenário: API deve impedir checkout e retornar HTTP 422 quando não há estoque

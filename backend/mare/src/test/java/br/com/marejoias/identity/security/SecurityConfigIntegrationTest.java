@@ -22,6 +22,11 @@ import br.com.marejoias.identity.domain.entity.User;
 import br.com.marejoias.identity.domain.enums.Role;
 import br.com.marejoias.identity.repository.UserRepository;
 import br.com.marejoias.identity.service.TokenService;
+import br.com.marejoias.shipping.controller.ShippingController;
+import br.com.marejoias.shipping.controller.dto.ShippingCityCreateDTO;
+import br.com.marejoias.shipping.controller.dto.ShippingCityDTO;
+import br.com.marejoias.shipping.controller.dto.ShippingQuoteDTO;
+import br.com.marejoias.shipping.service.ShippingService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -54,7 +59,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * sem {@code addFilters = false}. Os tokens são gerados pelo TokenService real e o
  * SecurityFilter resolve o utilizador a partir do UserRepository (mockado).
  */
-@WebMvcTest(controllers = {ProductController.class, OrderQueryController.class, CategoryController.class, MaterialController.class, HeroConfigController.class})
+@WebMvcTest(controllers = {ProductController.class, OrderQueryController.class, CategoryController.class, MaterialController.class, HeroConfigController.class, ShippingController.class})
 @Import({SecurityConfig.class, SecurityFilter.class, TokenService.class})
 class SecurityConfigIntegrationTest {
 
@@ -81,6 +86,9 @@ class SecurityConfigIntegrationTest {
 
     @MockBean
     private HeroConfigService heroConfigService;
+
+    @MockBean
+    private ShippingService shippingService;
 
     private User customer;
     private User admin;
@@ -489,5 +497,90 @@ class SecurityConfigIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.imageUrl")
                         .value("https://res.cloudinary.com/demo/image/upload/v1234/hero.jpg"));
+    }
+
+    private ShippingCityDTO shippingCityDTO() {
+        return new ShippingCityDTO(UUID.randomUUID(), "Maceió", "AL", 700, true);
+    }
+
+    @Test
+    @DisplayName("Rota pública GET /api/v1/shipping/quote deve ser acessível sem token")
+    void shouldAllowPublicShippingQuoteWithoutToken() throws Exception {
+        when(shippingService.quoteByZipCode("57000000"))
+                .thenReturn(new ShippingQuoteDTO("57000000", "Maceió", "AL", true, 700,
+                        "Entrega disponível para Maceió/AL."));
+
+        mockMvc.perform(get("/api/v1/shipping/quote").param("zipCode", "57000000"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cityName").value("Maceió"))
+                .andExpect(jsonPath("$.available").value(true))
+                .andExpect(jsonPath("$.feeCents").value(700));
+    }
+
+    @Test
+    @DisplayName("GET /api/v1/admin/shipping/cities deve bloquear acesso anónimo (403)")
+    void shouldBlockAnonymousAccessToShippingCities() throws Exception {
+        mockMvc.perform(get("/api/v1/admin/shipping/cities"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("ROLE_CUSTOMER deve ser negado em GET /api/v1/admin/shipping/cities (403)")
+    void shouldForbidCustomerFromListingShippingCities() throws Exception {
+        mockMvc.perform(get("/api/v1/admin/shipping/cities")
+                        .header("Authorization", tokenFor(customer)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("ROLE_ADMIN deve listar cidades atendidas com 200")
+    void shouldAllowAdminToListShippingCities() throws Exception {
+        when(shippingService.listAll()).thenReturn(List.of(shippingCityDTO()));
+
+        mockMvc.perform(get("/api/v1/admin/shipping/cities")
+                        .header("Authorization", tokenFor(admin)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].cityName").value("Maceió"))
+                .andExpect(jsonPath("$[0].feeCents").value(700));
+    }
+
+    @Test
+    @DisplayName("ROLE_CUSTOMER deve ser negado ao criar cidade atendida (403)")
+    void shouldForbidCustomerFromCreatingShippingCity() throws Exception {
+        mockMvc.perform(post("/api/v1/admin/shipping/cities")
+                        .header("Authorization", tokenFor(customer))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"cityName\":\"Maceió\",\"state\":\"AL\",\"feeCents\":700}"))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("ROLE_ADMIN deve criar cidade atendida com 201")
+    void shouldAllowAdminToCreateShippingCity() throws Exception {
+        when(shippingService.create(any(ShippingCityCreateDTO.class))).thenReturn(shippingCityDTO());
+
+        mockMvc.perform(post("/api/v1/admin/shipping/cities")
+                        .header("Authorization", tokenFor(admin))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"cityName\":\"Maceió\",\"state\":\"AL\",\"feeCents\":700}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.cityName").value("Maceió"))
+                .andExpect(jsonPath("$.isActive").value(true));
+    }
+
+    @Test
+    @DisplayName("ROLE_CUSTOMER deve ser negado ao desativar cidade atendida (403)")
+    void shouldForbidCustomerFromDeactivatingShippingCity() throws Exception {
+        mockMvc.perform(patch("/api/v1/admin/shipping/cities/{id}/deactivate", UUID.randomUUID())
+                        .header("Authorization", tokenFor(customer)))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    @DisplayName("ROLE_ADMIN deve desativar cidade atendida com 204")
+    void shouldAllowAdminToDeactivateShippingCity() throws Exception {
+        mockMvc.perform(patch("/api/v1/admin/shipping/cities/{id}/deactivate", UUID.randomUUID())
+                        .header("Authorization", tokenFor(admin)))
+                .andExpect(status().isNoContent());
     }
 }

@@ -167,6 +167,12 @@ function AdminLayout() {
           >
             Vitrine
           </Link>
+          <Link
+            to="/admin/frete"
+            className="block px-4 py-2 rounded-md hover:bg-slate-800 [&.active]:bg-slate-800 [&.active]:text-yellow-500 transition-colors"
+          >
+            Frete e Cidades
+          </Link>
         </nav>
 
         <div className="p-4">

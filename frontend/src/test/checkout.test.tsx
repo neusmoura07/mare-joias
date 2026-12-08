@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TOKEN_STORAGE_KEY } from "@/lib/auth";
 import { Route as CheckoutRoute } from "@/routes/checkout";
 import type { AddressDto } from "@/services/api";
+import type { ShippingQuoteDto } from "@/services/shippingService";
 
 const { checkoutItems, clearCartMock } = vi.hoisted(() => ({
   checkoutItems: [
@@ -115,9 +116,24 @@ type ApiScenario = {
   addresses?: AddressDto[];
   onCreateAddress?: () => Response | Promise<Response>;
   onCheckout?: () => Response | Promise<Response>;
+  onQuote?: () => Response | Promise<Response>;
 };
 
-const mockApi = ({ addresses = [], onCreateAddress, onCheckout }: ApiScenario = {}): void => {
+const quoteFor = (zipCode: string): ShippingQuoteDto => ({
+  zipCode,
+  cityName: "Maceió",
+  state: "AL",
+  available: true,
+  feeCents: 700,
+  message: null,
+});
+
+const mockApi = ({
+  addresses = [],
+  onCreateAddress,
+  onCheckout,
+  onQuote,
+}: ApiScenario = {}): void => {
   fetchMock.mockImplementation((input: unknown, init?: RequestInit) => {
     const url = String(input);
     const method = init?.method ?? "GET";
@@ -130,6 +146,13 @@ const mockApi = ({ addresses = [], onCreateAddress, onCheckout }: ApiScenario = 
       return Promise.resolve(
         onCreateAddress ? onCreateAddress() : jsonResponse({ addressId: "addr-new" }, 201)
       );
+    }
+
+    if (url.includes("/shipping/quote") && method === "GET") {
+      if (onQuote) return Promise.resolve(onQuote());
+
+      const zipCode = new URL(url).searchParams.get("zipCode") ?? "";
+      return Promise.resolve(jsonResponse(quoteFor(zipCode)));
     }
 
     if (url.endsWith("/checkout") && method === "POST") {
@@ -259,5 +282,54 @@ describe("CheckoutPage — endereços de entrega", () => {
     expect(screen.getByPlaceholderText("Ex: Av. Silvio Carlos Viana, 123")).toHaveValue(
       "Av. Atlântica, 100"
     );
+  });
+
+  it("exibe cidade/UF, taxa de frete e total somado para o endereço salvo", async () => {
+    storeValidSession();
+    mockApi({
+      addresses: [address("addr-1", "57000-000", "Rua das Conchas, 10")],
+    });
+
+    render(createElement(CheckoutPage));
+
+    expect(await screen.findByText("Entrega em Maceió - AL")).toBeInTheDocument();
+    expect(screen.getByText("R$ 7,00")).toBeInTheDocument();
+    expect(screen.getByText("R$ 107,00")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Ir para o pagamento/ })).toBeEnabled();
+  });
+
+  it("alerta e desabilita o envio quando o CEP está fora da área de entrega", async () => {
+    storeValidSession();
+    mockApi({
+      addresses: [],
+      onQuote: () =>
+        jsonResponse({
+          zipCode: "99999-999",
+          cityName: null,
+          state: null,
+          available: false,
+          feeCents: null,
+          message: "Ainda não entregamos nesta cidade.",
+        }),
+    });
+
+    const user = userEvent.setup();
+    render(createElement(CheckoutPage));
+
+    await screen.findByPlaceholderText("Quem irá receber?");
+    await user.type(screen.getByPlaceholderText("Quem irá receber?"), "Ana Souza");
+    await user.type(screen.getByPlaceholderText("00000-000"), "99999-999");
+    await user.type(screen.getByPlaceholderText("AL"), "SP");
+    await user.type(
+      screen.getByPlaceholderText("Ex: Av. Silvio Carlos Viana, 123"),
+      "Av. Paulista, 100"
+    );
+    await user.type(screen.getByPlaceholderText("Maceió"), "São Paulo");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Ainda não entregamos nesta cidade."
+    );
+    expect(screen.getByRole("button", { name: /Ir para o pagamento/ })).toBeDisabled();
+    expect(postCallsTo("/checkout")).toHaveLength(0);
   });
 });
