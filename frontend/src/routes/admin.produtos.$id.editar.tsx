@@ -1,5 +1,6 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router'
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
+import { Image, Layers, Sparkles, Tag, type LucideIcon } from 'lucide-react'
 import { ProductImageUpload } from '../components/admin/ProductImageUpload'
 import { ProductSizesManager } from '../components/admin/ProductSizesManager'
 import { httpGet, httpPut } from '@/lib/http'
@@ -23,6 +24,37 @@ interface ProdutoAdminDetalhe {
   imageUrl: string | null
   isFeatured?: boolean
   sizes: ProductSize[] | null
+}
+
+function FormSection({
+  number,
+  title,
+  description,
+  icon: Icon,
+  children,
+}: {
+  number: number
+  title: string
+  description: string
+  icon: LucideIcon
+  children: ReactNode
+}) {
+  return (
+    <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex items-start gap-3">
+        <div className="flex size-9 flex-shrink-0 items-center justify-center rounded-md bg-yellow-50 text-yellow-700">
+          <Icon className="size-4" />
+        </div>
+        <div>
+          <h2 className="text-lg font-semibold text-slate-800">
+            {number}. {title}
+          </h2>
+          <p className="mt-1 text-sm text-slate-500">{description}</p>
+        </div>
+      </div>
+      <div className="mt-5 grid gap-4">{children}</div>
+    </section>
+  )
 }
 
 function EditarProdutoAdmin() {
@@ -142,7 +174,7 @@ function EditarProdutoAdmin() {
   }, [])
 
   // 3. Manipuladores do Formulário Principal
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
+  const handleChange = (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
     const { name, value } = e.target
     setFormData((prev) => ({
       ...prev,
@@ -150,7 +182,7 @@ function EditarProdutoAdmin() {
     }))
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault()
     setStatus('A guardar alterações...')
     setSaving(true)
@@ -189,58 +221,102 @@ function EditarProdutoAdmin() {
     formData.materialId.length > 0 && !materials.some((material) => material.id === formData.materialId)
 
   return (
-    <div className="max-w-2xl mx-auto p-6 bg-white rounded-lg shadow-md mt-10 mb-10">
+    <div className="mx-auto mt-10 mb-10 max-w-3xl px-4 sm:px-6">
       <div className="flex justify-between items-center mb-6">
-        <h1 className="text-2xl font-bold text-slate-800">Editar Joia</h1>
+        <div>
+          <h1 className="text-2xl font-bold text-slate-800">Editar Joia</h1>
+          <p className="mt-2 text-sm text-slate-500">
+            Actualize os dados em cada secção, a imagem e a grelha de tamanhos da peça.
+          </p>
+        </div>
         <Link to="/admin/produtos" className="text-sm text-slate-500 hover:text-slate-800">
           Voltar para Catálogo
         </Link>
       </div>
-      
-      {/* 1. Formulário de Informações Principais */}
-      <form onSubmit={handleSubmit} className="space-y-6">
-        <div className="space-y-4">
+
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <FormSection
+          number={1}
+          title="Dados básicos"
+          description="Nome e descrição apresentados na loja."
+          icon={Tag}
+        >
           <div>
-            <label className="block text-sm font-medium text-gray-700">Nome da Joia</label>
-            <input required type="text" name="name" value={formData.name} onChange={handleChange} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm border p-2" />
+            <label htmlFor="produto-nome" className="block text-sm font-medium text-gray-700">
+              Nome da Joia
+            </label>
+            <input
+              id="produto-nome"
+              required
+              type="text"
+              name="name"
+              value={formData.name}
+              onChange={handleChange}
+              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm border p-2"
+            />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-gray-700">Categoria</label>
-            <select required name="categoryId" value={formData.categoryId} onChange={handleChange} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm border p-2">
-              {categories.length === 0 && !currentCategoryMissing && (
-                <option value="">
-                  {categoriesError ? 'Erro ao carregar categorias' : 'A carregar categorias...'}
-                </option>
-              )}
-              {currentCategoryMissing && (
-                <option value={formData.categoryId}>
-                  {categoriesError ? 'Categoria atual' : 'A carregar categorias...'}
-                </option>
-              )}
-              {categories.map((category) => (
-                <option key={category.id} value={category.id}>
-                  {category.name}
-                  {category.isActive ? '' : ' (inativa)'}
-                </option>
-              ))}
-            </select>
-            {categoriesError && <p className="mt-1 text-xs text-red-600">{categoriesError}</p>}
+            <label htmlFor="produto-descricao" className="block text-sm font-medium text-gray-700">
+              Descrição
+            </label>
+            <textarea
+              id="produto-descricao"
+              required
+              name="description"
+              value={formData.description}
+              onChange={handleChange}
+              rows={3}
+              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm border p-2"
+            />
           </div>
+        </FormSection>
 
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Descrição</label>
-            <textarea required name="description" value={formData.description} onChange={handleChange} rows={3} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm border p-2" />
-          </div>
-
-          <div className="grid grid-cols-2 gap-4">
+        <FormSection
+          number={2}
+          title="Categoria, Material & Vitrine"
+          description="Classificação da peça e visibilidade na montra de lançamentos."
+          icon={Layers}
+        >
+          <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-sm font-medium text-gray-700">Preço (em cêntimos)</label>
-              <input required type="number" name="priceCents" value={formData.priceCents} onChange={handleChange} className="mt-1 block w-full rounded-md border-gray-300 shadow-sm border p-2" />
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Material</label>
+              <label htmlFor="produto-categoria" className="block text-sm font-medium text-gray-700">
+                Categoria
+              </label>
               <select
+                id="produto-categoria"
+                required
+                name="categoryId"
+                value={formData.categoryId}
+                onChange={handleChange}
+                className="mt-1 block w-full rounded-md border-gray-300 shadow-sm border p-2"
+              >
+                {categories.length === 0 && !currentCategoryMissing && (
+                  <option value="">
+                    {categoriesError ? 'Erro ao carregar categorias' : 'A carregar categorias...'}
+                  </option>
+                )}
+                {currentCategoryMissing && (
+                  <option value={formData.categoryId}>
+                    {categoriesError ? 'Categoria atual' : 'A carregar categorias...'}
+                  </option>
+                )}
+                {categories.map((category) => (
+                  <option key={category.id} value={category.id}>
+                    {category.name}
+                    {category.isActive ? '' : ' (inativa)'}
+                  </option>
+                ))}
+              </select>
+              {categoriesError && <p className="mt-1 text-xs text-red-600">{categoriesError}</p>}
+            </div>
+
+            <div>
+              <label htmlFor="produto-material" className="block text-sm font-medium text-gray-700">
+                Material
+              </label>
+              <select
+                id="produto-material"
                 name="materialId"
                 value={formData.materialId}
                 onChange={handleChange}
@@ -270,42 +346,87 @@ function EditarProdutoAdmin() {
               {materialsError && <p className="mt-1 text-xs text-red-600">{materialsError}</p>}
             </div>
           </div>
-        </div>
 
-        <label className="flex items-center gap-3 pt-2 cursor-pointer select-none">
-          <input
-            type="checkbox"
-            name="isFeatured"
-            checked={formData.isFeatured}
-            onChange={(e) =>
-              setFormData((prev) => ({ ...prev, isFeatured: e.target.checked }))
-            }
-            className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
-          />
-          <span className="text-sm font-medium text-slate-700">
-            Exibir em Lançamentos
-          </span>
-        </label>
+          <label className="flex items-center gap-3 cursor-pointer select-none rounded-md border border-slate-200 bg-slate-50 px-4 py-3">
+            <input
+              type="checkbox"
+              name="isFeatured"
+              checked={formData.isFeatured}
+              onChange={(e) => setFormData((prev) => ({ ...prev, isFeatured: e.target.checked }))}
+              className="h-4 w-4 rounded border-slate-300 text-slate-900 focus:ring-slate-900"
+            />
+            <span>
+              <span className="block text-sm font-medium text-slate-700">Exibir em Lançamentos</span>
+              <span className="block text-xs text-slate-500">
+                A joia aparece na montra principal da home.
+              </span>
+            </span>
+          </label>
+        </FormSection>
 
-        <div className="pt-4 border-t border-slate-200">
-          <button type="submit" className="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-slate-900">
+        <FormSection
+          number={3}
+          title="Preço, SKU & Tamanhos"
+          description="Valor de venda e grelha de tamanhos com estoque por variante."
+          icon={Sparkles}
+        >
+          <div className="max-w-xs">
+            <label htmlFor="produto-preco" className="block text-sm font-medium text-gray-700">
+              Preço (em cêntimos)
+            </label>
+            <input
+              id="produto-preco"
+              required
+              type="number"
+              name="priceCents"
+              value={formData.priceCents}
+              onChange={handleChange}
+              className="mt-1 block w-full rounded-md border-gray-300 shadow-sm border p-2"
+            />
+          </div>
+
+          <ProductSizesManager productId={id} initialSizes={initialSizes} />
+        </FormSection>
+
+        <FormSection
+          number={4}
+          title="Imagem do produto"
+          description="Prévia atual e envio de uma nova foto para a loja."
+          icon={Image}
+        >
+          <div className="flex flex-wrap items-center gap-4 rounded-md border border-slate-200 bg-slate-50 p-4">
+            <div className="flex h-24 w-24 flex-shrink-0 items-center justify-center overflow-hidden rounded-md border border-dashed border-slate-300 bg-white">
+              {formData.imageUrl ? (
+                <img
+                  src={formData.imageUrl}
+                  alt="Imagem atual da joia"
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <Image className="size-8 text-slate-400" />
+              )}
+            </div>
+            <p className="text-xs text-slate-500">
+              {formData.imageUrl
+                ? 'Prévia da imagem atual. Envie um novo ficheiro para substituir.'
+                : 'Esta joia ainda não tem imagem. Envie um ficheiro abaixo.'}
+            </p>
+          </div>
+
+          <ProductImageUpload productId={id} currentImageUrl={formData.imageUrl} />
+        </FormSection>
+
+        <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+          <button
+            type="submit"
+            className="w-full flex justify-center py-3 px-4 border border-transparent rounded-md shadow-sm text-sm font-bold text-white bg-slate-900 hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-slate-900"
+          >
             Salvar Alterações da Joia
           </button>
           {status && <p className="mt-4 text-center font-medium text-red-500">{status}</p>}
         </div>
       </form>
 
-      {/* 2. Componente Isolado de Imagem */}
-      <ProductImageUpload 
-        productId={id} 
-        currentImageUrl={formData.imageUrl} 
-      />
-
-      {/* 3. Componente Isolado de Tamanhos e Estoque */}
-      <ProductSizesManager 
-        productId={id} 
-        initialSizes={initialSizes} 
-      />
       <LoadingOverlay show={saving} />
     </div>
   )

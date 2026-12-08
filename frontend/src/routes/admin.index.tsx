@@ -5,6 +5,7 @@ import {
   Clock3,
   PackageCheck,
   PackageX,
+  Receipt,
   ShoppingBag,
   Wallet,
   type LucideIcon,
@@ -32,6 +33,46 @@ export const Route = createFileRoute("/admin/")({
 });
 
 const PAID_ORDER_STATUSES = new Set(["PAID", "SHIPPED", "DELIVERED"]);
+
+type PeriodFilter = "day" | "month" | "year" | "all";
+
+const PERIOD_OPTIONS: { value: PeriodFilter; label: string }[] = [
+  { value: "day", label: "Dia" },
+  { value: "month", label: "Mês" },
+  { value: "year", label: "Ano" },
+  { value: "all", label: "Todos" },
+];
+
+const PERIOD_HINTS: Record<PeriodFilter, string> = {
+  day: "hoje",
+  month: "mês atual",
+  year: "ano atual",
+  all: "todo o histórico",
+};
+
+/** Verifica se `createdAt` pertence ao período escolhido, comparando no fuso local. */
+const isOrderInPeriod = (
+  createdAt: string,
+  period: PeriodFilter,
+  reference: Date = new Date()
+): boolean => {
+  if (period === "all") return true;
+
+  const date = new Date(createdAt);
+
+  if (Number.isNaN(date.getTime())) return false;
+
+  const sameYear = date.getFullYear() === reference.getFullYear();
+
+  if (period === "year") return sameYear;
+
+  const sameMonth = sameYear && date.getMonth() === reference.getMonth();
+
+  if (period === "month") return sameMonth;
+
+  return sameMonth && date.getDate() === reference.getDate();
+};
+
 
 const SummaryCard = ({
   icon: Icon,
@@ -70,6 +111,7 @@ function AdminDashboard() {
   const [products, setProducts] = useState<ProductSummaryDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [period, setPeriod] = useState<PeriodFilter>("all");
 
   useEffect(() => {
     const session = getAuthSession();
@@ -111,18 +153,26 @@ function AdminDashboard() {
   }, [navigate]);
 
   const metrics = useMemo(() => {
-    const revenueCents = orders
-      .filter((order) => PAID_ORDER_STATUSES.has(order.status))
-      .reduce((total, order) => total + order.totalAmountCents, 0);
+    const now = new Date();
+    const periodOrders = orders.filter((order) => isOrderInPeriod(order.createdAt, period, now));
+    const paidOrders = periodOrders.filter((order) => PAID_ORDER_STATUSES.has(order.status));
+    const revenueCents = paidOrders.reduce(
+      (total, order) => total + order.totalAmountCents,
+      0
+    );
 
     return {
-      totalOrders: orders.length,
+      totalOrders: periodOrders.length,
       revenueCents,
-      pendingOrders: orders.filter((order) => order.status === "PENDING").length,
+      averageTicketCents:
+        paidOrders.length > 0 ? Math.round(revenueCents / paidOrders.length) : 0,
+      pendingOrders: periodOrders.filter((order) => order.status === "PENDING").length,
       activeProducts: products.filter((product) => product.isActive).length,
       outOfStockProducts: products.filter((product) => product.stockQuantity <= 0).length,
     };
-  }, [orders, products]);
+  }, [orders, products, period]);
+
+  const periodHint = PERIOD_HINTS[period];
 
   return (
     <div className="p-8">
@@ -132,8 +182,33 @@ function AdminDashboard() {
         </p>
         <h1 className="mt-2 text-3xl font-bold text-slate-800">Dashboard</h1>
         <p className="mt-2 text-sm text-slate-500">
-          Resumo de vendas e catálogo atualizados diretamente do servidor.
+          Resumo de vendas e catálogo atualizados diretamente do servidor. Os indicadores de
+          pedidos consideram o período selecionado.
         </p>
+        <div
+          role="group"
+          aria-label="Filtrar indicadores por período"
+          className="mt-4 flex flex-wrap items-center gap-2"
+        >
+          <span className="mr-1 text-xs font-semibold uppercase tracking-wider text-slate-500">
+            Período
+          </span>
+          {PERIOD_OPTIONS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              aria-pressed={period === option.value}
+              onClick={() => setPeriod(option.value)}
+              className={
+                period === option.value
+                  ? "rounded-md border border-slate-900 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition-colors"
+                  : "rounded-md border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100"
+              }
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {loading && (
@@ -159,19 +234,33 @@ function AdminDashboard() {
               icon={ShoppingBag}
               label="Total de pedidos"
               value={String(metrics.totalOrders)}
-              hint="Todos os pedidos registados"
+              hint={`Pedidos registados ${
+                period === "all" ? "em todo o histórico" : `em ${periodHint}`
+              }`}
             />
             <SummaryCard
               icon={Wallet}
               label="Receita confirmada"
               value={formatCurrency(metrics.revenueCents / 100)}
-              hint="Pedidos pagos, enviados ou entregues"
+              hint={`Pedidos pagos, enviados ou entregues · ${
+                period === "all" ? "todo o histórico" : periodHint
+              }`}
+            />
+            <SummaryCard
+              icon={Receipt}
+              label="Ticket médio"
+              value={formatCurrency(metrics.averageTicketCents / 100)}
+              hint={`Receita confirmada ÷ pedidos pagos · ${
+                period === "all" ? "todo o histórico" : periodHint
+              }`}
             />
             <SummaryCard
               icon={Clock3}
               label="Pedidos pendentes"
               value={String(metrics.pendingOrders)}
-              hint="Aguardando pagamento"
+              hint={`Aguardando pagamento · ${
+                period === "all" ? "todo o histórico" : periodHint
+              }`}
             />
             <SummaryCard
               icon={PackageCheck}
