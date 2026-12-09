@@ -12,7 +12,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { formatCurrency } from "@/lib/format";
 import { ApiHttpError } from "@/lib/http";
-import { Spinner, LoadingOverlay } from "@/components/ui/spinner";
+import { LoadingOverlay } from "@/components/ui/spinner";
 
 interface CategoryOption {
   label: string;
@@ -276,13 +276,7 @@ function CatalogPage() {
   }, [products, sort, maxPriceCents]);
 
   if (isLoading && !hasLoaded) {
-    return (
-      <div className="flex h-screen flex-col items-center justify-center gap-4 font-serif text-2xl text-gold">
-        <Spinner size="lg" />
-        <p>A carregar a coleção MARÉ...</p>
-        <LoadingOverlay show />
-      </div>
-    );
+    return <LoadingOverlay show />;
   }
 
   return (
@@ -368,13 +362,6 @@ function CatalogPage() {
             <Button variant="outline" size="sm" onClick={clearAllFilters}>
               Limpar filtros
             </Button>
-          </div>
-        )}
-
-        {isLoading && (
-          <div className="mb-4 flex items-center gap-2 text-xs uppercase tracking-widest text-muted-foreground">
-            <Spinner size="sm" />
-            <span>A atualizar a coleção...</span>
           </div>
         )}
 

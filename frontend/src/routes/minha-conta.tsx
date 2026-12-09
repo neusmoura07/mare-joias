@@ -4,7 +4,7 @@ import { createFileRoute, Link, redirect, useNavigate } from "@tanstack/react-ro
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Spinner, LoadingOverlay } from "@/components/ui/spinner";
+import { LoadingOverlay } from "@/components/ui/spinner";
 import { clearStoredToken, getAuthSession } from "@/lib/auth";
 import { formatCurrency } from "@/lib/format";
 import {
@@ -283,9 +283,7 @@ function MinhaContaPage() {
         <h2 className="mt-12 font-serif text-3xl">Meus pedidos</h2>
 
         {loading && (
-          <div className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">
-            <Spinner size="md" /> A carregar seus pedidos...
-          </div>
+          <p className="mt-6 text-sm text-muted-foreground">A carregar seus pedidos...</p>
         )}
 
         {!loading && error && (
@@ -354,9 +352,7 @@ function MinhaContaPage() {
         <h2 className="mt-14 font-serif text-3xl">Meus endereços</h2>
 
         {addressesLoading && (
-          <div className="mt-6 flex items-center gap-2 text-sm text-muted-foreground">
-            <Spinner size="md" /> A carregar seus endereços...
-          </div>
+          <p className="mt-6 text-sm text-muted-foreground">A carregar seus endereços...</p>
         )}
 
         {!addressesLoading && addressesError && (
@@ -453,13 +449,7 @@ function MinhaContaPage() {
                 disabled={maxAddressesReached || savingAddress}
                 className="w-full sm:w-auto"
               >
-                {savingAddress ? (
-                  <>
-                    <Spinner size="sm" className="text-primary-foreground" /> A guardar...
-                  </>
-                ) : (
-                  "Adicionar endereço"
-                )}
+                {savingAddress ? "A guardar..." : "Adicionar endereço"}
               </Button>
             </div>
           </form>

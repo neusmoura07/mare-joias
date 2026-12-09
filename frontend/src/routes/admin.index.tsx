@@ -13,7 +13,7 @@ import {
 
 import { clearStoredToken, getAuthSession } from "@/lib/auth";
 import { formatCurrency } from "@/lib/format";
-import { Spinner, LoadingOverlay } from "@/components/ui/spinner";
+import { LoadingOverlay } from "@/components/ui/spinner";
 import {
   ApiHttpError,
   getAdminOrders,
@@ -211,12 +211,7 @@ function AdminDashboard() {
         </div>
       </div>
 
-      {loading && (
-        <div className="flex items-center gap-2 text-sm text-slate-500">
-          <Spinner size="sm" />
-          <span>A carregar indicadores...</span>
-        </div>
-      )}
+      {loading && <p className="text-sm text-slate-500">A carregar indicadores...</p>}
 
       {!loading && error && (
         <div

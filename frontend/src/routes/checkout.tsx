@@ -250,9 +250,7 @@ function CheckoutPage() {
             <h2 className="mb-6 text-3xl">Entrega</h2>
 
             {addressesLoading ? (
-              <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                <Spinner size="md" /> A carregar seus endereços...
-              </div>
+              <p className="text-sm text-muted-foreground">A carregar seus endereços...</p>
             ) : (
               <>
                 {savedAddresses.length > 0 && (
@@ -426,9 +424,7 @@ function CheckoutPage() {
               disabled={loading || shippingUnavailable}
             >
               {loading ? (
-                <>
-                  <Spinner size="sm" className="text-black" /> Redirecionando...
-                </>
+                "Redirecionando..."
               ) : (
                 <>
                   Ir para o pagamento <ExternalLink className="ml-2 size-4" />

@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { Pencil, Plus, Power, X } from "lucide-react";
 
-import { LoadingOverlay, Spinner } from "@/components/ui/spinner";
+import { LoadingOverlay } from "@/components/ui/spinner";
 import { getStoredToken } from "@/lib/auth";
 import {
   activateCategory,
@@ -307,10 +307,7 @@ function AdminCategorias() {
 
       <section className="rounded-lg border border-slate-200 bg-white shadow-sm">
         {loading ? (
-          <div className="flex items-center gap-3 p-6 text-slate-500">
-            <Spinner size="md" />
-            <p className="text-sm font-medium">A carregar categorias...</p>
-          </div>
+          <p className="p-6 text-sm font-medium text-slate-500">A carregar categorias...</p>
         ) : categories.length === 0 ? (
           <p className="p-6 text-sm text-slate-500">Nenhuma categoria cadastrada ainda.</p>
         ) : (
