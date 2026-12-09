@@ -32,9 +32,6 @@ import {
 
 const links: { to: "/catalogo"; label: string; search: { categoria?: string } }[] = [
   { to: "/catalogo", label: "Comprar", search: {} },
-  { to: "/catalogo", label: "Novidades", search: {} },
-  { to: "/catalogo", label: "Anéis", search: { categoria: "aneis" } },
-  { to: "/catalogo", label: "Colares", search: { categoria: "colares" } },
 ];
 
 /**
