@@ -148,7 +148,7 @@ function CatalogPage() {
   const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
-  const [sort, setSort] = useState("featured");
+  const [sort, setSort] = useState("price-asc");
   const [maxPriceCents, setMaxPriceCents] = useState(MAX_PRICE_CENTS);
 
   const selectedSlugs = useMemo(() => parseCategorias(categoria), [categoria]);
@@ -253,7 +253,7 @@ function CatalogPage() {
 
   const clearAllFilters = () => {
     setMaxPriceCents(MAX_PRICE_CENTS);
-    setSort("featured");
+    setSort("price-asc");
     navigate({ to: "/catalogo", search: {}, resetScroll: false });
   };
 
@@ -270,11 +270,9 @@ function CatalogPage() {
   const visible = useMemo(() => {
     const filtered = products.filter((product) => product.priceCents <= maxPriceCents);
 
-    return [...filtered].sort((a, b) => {
-      if (sort === "low") return a.priceCents - b.priceCents;
-      if (sort === "high") return b.priceCents - a.priceCents;
-      return 0; // featured
-    });
+    return [...filtered].sort((a, b) =>
+      sort === "price-desc" ? b.priceCents - a.priceCents : a.priceCents - b.priceCents
+    );
   }, [products, sort, maxPriceCents]);
 
   if (isLoading && !hasLoaded) {
@@ -335,9 +333,8 @@ function CatalogPage() {
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="featured">Destaques</SelectItem>
-                <SelectItem value="low">Menor preço</SelectItem>
-                <SelectItem value="high">Maior preço</SelectItem>
+                <SelectItem value="price-asc">Menor preço</SelectItem>
+                <SelectItem value="price-desc">Maior preço</SelectItem>
               </SelectContent>
             </Select>
           </div>

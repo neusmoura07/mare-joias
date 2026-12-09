@@ -294,6 +294,22 @@ describe("CatalogPage — filtros e ordenação", () => {
     expect(screen.getByText("2 peças")).toBeInTheDocument();
   });
 
+  it("usa Menor preço como ordenação padrão e não oferece Destaques", async () => {
+    fetchMock.mockResolvedValueOnce(pageResponse([colar, brinco, anel]));
+
+    render(createElement(CatalogPage));
+    await screen.findByText("Colar Sol");
+
+    const select = screen.getByRole("combobox", { name: "Ordenar" });
+
+    expect(select).toHaveValue("price-asc");
+    expect(screen.queryByText("Destaques")).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Destaques" })).not.toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Menor preço" })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: "Maior preço" })).toBeInTheDocument();
+    expect(namesInOrder()).toEqual(["Anel Lua", "Colar Sol", "Brinco Mar"]);
+  });
+
   it("ordena por menor e maior preço", async () => {
     fetchMock.mockResolvedValueOnce(pageResponse([colar, brinco, anel]));
 
@@ -303,10 +319,10 @@ describe("CatalogPage — filtros e ordenação", () => {
     const user = userEvent.setup();
     const select = screen.getByRole("combobox", { name: "Ordenar" });
 
-    await user.selectOptions(select, "low");
+    await user.selectOptions(select, "price-asc");
     expect(namesInOrder()).toEqual(["Anel Lua", "Colar Sol", "Brinco Mar"]);
 
-    await user.selectOptions(select, "high");
+    await user.selectOptions(select, "price-desc");
     expect(namesInOrder()).toEqual(["Brinco Mar", "Colar Sol", "Anel Lua"]);
   });
 
