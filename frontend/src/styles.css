@@ -19,8 +19,9 @@
  */
 
 @theme inline {
-  --font-sans: "Manrope", sans-serif;
-  --font-serif: "Cormorant Garamond", serif;
+  --font-sans: Italiana, Manrope, sans-serif;
+  --font-serif: Italiana, "Cormorant Garamond", serif;
+  --font-detail: "Noto Sans Coptic", "Noto Sans", Manrope, sans-serif;
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);

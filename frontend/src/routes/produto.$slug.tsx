@@ -80,7 +80,7 @@ function ProductPage() {
         </div>
         <div className="flex items-center px-5 py-12 sm:px-12 lg:px-16">
           <div className="w-full max-w-lg">
-            <p className="text-[11px] font-bold uppercase tracking-[0.25em] text-gold">{product.material}</p>
+            <p className="font-detail text-[11px] font-bold uppercase tracking-[0.25em] text-foreground">{product.material}</p>
             <h1 className="mt-4 text-6xl font-medium leading-none sm:text-7xl">{product.name}</h1>
             
             <p className="mt-5 text-xl font-semibold">{formatCurrency(product.priceCents / 100)}</p>

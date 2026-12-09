@@ -16,7 +16,7 @@ export function ProductCard({ product, priority = false }: { product: Product; p
       <div className="flex items-start justify-between gap-3 pt-4">
         <div className="min-w-0">
           <Link to="/produto/$slug" params={{ slug: product.slug }} className="font-serif text-xl leading-none hover:text-gold">{product.name}</Link>
-          <p className="mt-2 text-[11px] uppercase tracking-widest text-muted-foreground">{product.material}</p>
+          <p className="mt-2 font-detail text-[11px] uppercase tracking-widest text-foreground">{product.material}</p>
         </div>
         {/* Dividindo os cêntimos por 100 para o formatador do frontend */}
         <p className="shrink-0 text-sm font-semibold">{formatCurrency(product.priceCents / 100)}</p>
