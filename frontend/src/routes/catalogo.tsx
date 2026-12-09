@@ -107,7 +107,7 @@ function Filters({
             />
             <Label
               htmlFor={`${idPrefix}-categoria-${category.slug}`}
-              className="cursor-pointer font-normal"
+              className="cursor-pointer font-normal text-foreground font-[family-name:var(--font-detail)]"
             >
               {category.label}
             </Label>
@@ -117,7 +117,7 @@ function Filters({
       <div className="mt-9 border-t pt-7">
         <div className="mb-4 flex items-center justify-between gap-2">
           <p className="text-[11px] font-bold uppercase tracking-widest">Preço</p>
-          <p className="text-xs text-muted-foreground">até {formatCurrency(maxPriceCents / 100)}</p>
+          <p className="text-xs text-foreground font-[family-name:var(--font-detail)]">até {formatCurrency(maxPriceCents / 100)}</p>
         </div>
         <input
           type="range"
@@ -129,7 +129,7 @@ function Filters({
           aria-label="Preço máximo"
           className="w-full accent-primary"
         />
-        <div className="mt-2 flex justify-between text-[11px] text-muted-foreground">
+        <div className="mt-2 flex justify-between text-[11px] text-foreground font-[family-name:var(--font-detail)]">
           <span>R$ 0</span>
           <span>R$ 1.000</span>
         </div>
