@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { ImagePlus, Save } from "lucide-react";
 
-import { LoadingOverlay, Spinner } from "@/components/ui/spinner";
+import { LoadingOverlay } from "@/components/ui/spinner";
 import { getStoredToken } from "@/lib/auth";
 import {
   getHeroConfig,
@@ -201,10 +201,7 @@ function AdminVitrine() {
 
       <section className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
         {loading ? (
-          <div className="flex items-center gap-3 p-2 text-slate-500">
-            <Spinner size="md" />
-            <p className="text-sm font-medium">A carregar o banner da home...</p>
-          </div>
+          <p className="p-2 text-sm font-medium text-slate-500">A carregar o banner da home...</p>
         ) : (
           <form onSubmit={handleSubmit} className="grid gap-4">
             <div>
@@ -306,11 +303,7 @@ function AdminVitrine() {
                 disabled={isBusy}
                 className="inline-flex items-center gap-2 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-800 disabled:opacity-50"
               >
-                {saving ? (
-                  <Spinner size="sm" />
-                ) : (
-                  <Save className="size-4" />
-                )}
+                <Save className="size-4" />
                 Salvar banner
               </button>
             </div>

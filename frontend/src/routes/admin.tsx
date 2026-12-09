@@ -3,7 +3,7 @@ import { createFileRoute, Link, Outlet, redirect, useNavigate } from "@tanstack/
 import { ShieldAlert } from "lucide-react";
 
 import { clearStoredToken, getAuthSession } from "@/lib/auth";
-import { Spinner, LoadingOverlay } from "@/components/ui/spinner";
+import { LoadingOverlay } from "@/components/ui/spinner";
 import { ApiHttpError, getAdminOrders } from "@/services/api";
 
 export const Route = createFileRoute("/admin")({
@@ -70,10 +70,7 @@ function AdminLayout() {
   if (status === "checking") {
     return (
       <main className="flex min-h-screen items-center justify-center bg-slate-50 px-6">
-        <div className="flex items-center gap-3 text-slate-500">
-          <Spinner size="md" />
-          <p className="text-sm font-medium">A verificar suas permissões...</p>
-        </div>
+        <p className="text-sm font-medium text-slate-500">A verificar suas permissões...</p>
         <LoadingOverlay show />
       </main>
     );

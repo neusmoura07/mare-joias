@@ -12,7 +12,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Spinner, LoadingOverlay } from "@/components/ui/spinner";
+import { LoadingOverlay } from "@/components/ui/spinner";
 import { sanitizeRedirectPath, setStoredToken } from "@/lib/auth";
 import { ApiHttpError, loginUser } from "@/services/api";
 
@@ -146,13 +146,7 @@ function LoginPage() {
           </div>
 
           <Button type="submit" size="lg" className="w-full" disabled={loading}>
-            {loading ? (
-              <>
-                <Spinner size="sm" className="text-primary-foreground" /> Entrando...
-              </>
-            ) : (
-              "Entrar"
-            )}
+            {loading ? "Entrando..." : "Entrar"}
           </Button>
         </form>
 
