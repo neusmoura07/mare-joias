@@ -200,6 +200,29 @@ describe("SiteHeader — indicador de usuário", () => {
     expect(screen.queryByText("Sair")).not.toBeInTheDocument();
   });
 
+  it("exibe apenas o link Comprar na navegação, sem Novidades, Anéis e Colares", async () => {
+    renderHeader();
+
+    const buyLinks = await screen.findAllByRole("link", { name: "Comprar" });
+
+    expect(buyLinks.length).toBeGreaterThan(0);
+    buyLinks.forEach((link) => expect(link).toHaveAttribute("href", "/catalogo"));
+    expect(screen.queryByRole("link", { name: "Novidades" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Anéis" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Colares" })).not.toBeInTheDocument();
+  });
+
+  it("mantém apenas Comprar no menu mobile", async () => {
+    renderHeader();
+
+    const mobileMenu = await screen.findByTestId("mobile-menu");
+
+    expect(within(mobileMenu).getAllByRole("link", { name: "Comprar" })).toHaveLength(1);
+    expect(within(mobileMenu).queryByRole("link", { name: "Novidades" })).not.toBeInTheDocument();
+    expect(within(mobileMenu).queryByRole("link", { name: "Anéis" })).not.toBeInTheDocument();
+    expect(within(mobileMenu).queryByRole("link", { name: "Colares" })).not.toBeInTheDocument();
+  });
+
   it("Sair limpa o token e redireciona para a home", async () => {
     setStoredToken(makeToken({ sub: "ana@mare.com", role: "CUSTOMER", exp: futureExp() }));
 
