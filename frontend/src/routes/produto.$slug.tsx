@@ -6,6 +6,7 @@ import { formatCurrency } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { getProductBySlug, getProducts } from "@/services/productService";
 import { ProductCard } from "@/components/product-card";
+import type { Product, ProductSize } from "@/types/product";
 
 export const Route = createFileRoute("/produto/$slug")({ 
   loader: async ({ params }) => { 
@@ -69,7 +70,7 @@ function ProductPage() {
   }, [size, availableStock]);
 
   const suggestions = relatedProducts
-    .filter((item: any) => item.id !== product.id)
+    .filter((item: Product) => item.id !== product.id)
     .slice(0, 3);
   
   return (
@@ -93,7 +94,7 @@ function ProductPage() {
                 <button className="text-xs underline underline-offset-4">Guia de medidas</button>
               </div>
               <div className="flex flex-wrap gap-2">
-                {product.sizes?.map((sizeObj: any) => (
+                {product.sizes?.map((sizeObj: ProductSize) => (
                   <Button 
                     key={sizeObj.id} 
                     type="button" 
@@ -165,7 +166,7 @@ function ProductPage() {
             <Link to="/catalogo" className="text-xs font-bold uppercase tracking-widest">Ver coleção</Link>
           </div>
           <div className="grid grid-cols-2 gap-4 md:grid-cols-3">
-            {suggestions.map((item: any) => (
+            {suggestions.map((item: Product) => (
               <ProductCard key={item.id} product={item} />
             ))}
           </div>
