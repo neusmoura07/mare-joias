@@ -49,6 +49,7 @@ export interface OrderItemDto {
   productNameSnapshot: string;
   unitPriceCentsSnapshot: number;
   size: string;
+  color?: string | null;
   quantity: number;
 }
 

@@ -61,6 +61,7 @@ class OrderQueryServiceTest {
                 .productNameSnapshot("Anel de Prata")
                 .unitPriceCentsSnapshot(10000)
                 .size("18")
+                .color("Prata")
                 .quantity(1)
                 .build();
 
@@ -73,6 +74,7 @@ class OrderQueryServiceTest {
         assertEquals(1, result.size());
         assertEquals(1, result.get(0).items().size());
         assertEquals("Anel de Prata", result.get(0).items().get(0).productNameSnapshot());
+        assertEquals("Prata", result.get(0).items().get(0).color());
     }
 
     @Test

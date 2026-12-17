@@ -397,12 +397,13 @@ function CheckoutPage() {
             <h2 className="mb-6 text-3xl">Seu pedido</h2>
             <div className="space-y-5">
               {items.map((item) => (
-                <div key={`${item.product.id}-${item.size}`} className="flex gap-4">
+                <div key={`${item.product.id}-${item.sizeId}-${item.color ?? "sem-cor"}`} className="flex gap-4">
                   <img src={item.product.imageUrl} alt="" className="size-20 rounded bg-white/10 object-cover" />
                   <div className="min-w-0 flex-1">
                     <p className="font-serif text-lg">{item.product.name}</p>
                     <p className="mt-1 text-xs text-primary-foreground/55">
-                      Tam. {item.size} · Qtd. {item.quantity}
+                      Tam. {item.size}
+                      {item.color ? ` · Cor ${item.color}` : ""} · Qtd. {item.quantity}
                     </p>
                     <p className="mt-2 text-xs font-semibold">
                       {formatCurrency((item.product.priceCents / 100) * item.quantity)}

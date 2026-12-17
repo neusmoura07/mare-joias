@@ -379,7 +379,10 @@ function MinhaContaPage() {
                   <li key={item.id} className="flex items-center justify-between gap-4 py-2 text-sm">
                     <span>
                       {item.quantity}x {item.productNameSnapshot}{" "}
-                      <span className="text-muted-foreground">(Tam. {item.size})</span>
+                      <span className="text-muted-foreground">
+                        (Tam. {item.size}
+                        {item.color ? ` · Cor ${item.color}` : ""})
+                      </span>
                     </span>
                     <span className="font-medium">
                       {formatCurrency((item.unitPriceCentsSnapshot * item.quantity) / 100)}

@@ -38,6 +38,9 @@ public class OrderItem {
     @Column(length = 10)
     private String size;
 
+    @Column(length = 50)
+    private String color;
+
     @Column(nullable = false)
     private Integer quantity;
 }

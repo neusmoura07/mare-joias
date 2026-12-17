@@ -65,6 +65,7 @@ public class CatalogManagementStepDefs {
     private String createdProductSku;
     private String createdProductName;
     private String createdProductSlug;
+    private UUID createdProductId;
 
     @Dado("que existem produtos cadastrados e ativos no sistema")
     public void queExistemProdutosCadastradosEAtivosNoSistema() {
@@ -267,6 +268,43 @@ public class CatalogManagementStepDefs {
                 .header("Authorization", "Bearer " + adminToken)
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(objectMapper.writeValueAsString(body))));
+
+        int status = httpResponse.getResultActions().andReturn().getResponse().getStatus();
+        if (status == 201) {
+            String responseBody = httpResponse.getResultActions().andReturn().getResponse().getContentAsString();
+            JsonNode responseJson = objectMapper.readTree(responseBody);
+            createdProductId = UUID.fromString(responseJson.path("id").asText());
+        }
+    }
+
+    @Quando("eu adicionar a variação de tamanho {string} com estoque {int} e cor {string} ao produto criado")
+    public void euAdicionarVariacaoDeTamanhoComEstoqueECorAoProdutoCriado(
+            String sizeName, int stockQuantity, String color) throws Exception {
+        Map<String, Object> body = Map.of(
+                "sizeName", sizeName,
+                "stockQuantity", stockQuantity,
+                "color", color
+        );
+
+        httpResponse.setResultActions(mockMvc.perform(post("/api/v1/products/{productId}/sizes", createdProductId)
+                .header("Authorization", "Bearer " + adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(body))));
+    }
+
+    @Quando("eu consultar o detalhe público do produto criado")
+    public void euConsultarODetalhePublicoDoProdutoCriado() throws Exception {
+        httpResponse.setResultActions(mockMvc.perform(get("/api/v1/products/{slug}", createdProductSlug)
+                .contentType(MediaType.APPLICATION_JSON)));
+    }
+
+    @E("o detalhe do produto deve conter a variação {string} com cor {string} e estoque {int}")
+    public void oDetalheDoProdutoDeveConterAVariacaoComCorEEstoque(
+            String sizeName, String color, int stockQuantity) throws Exception {
+        httpResponse.getResultActions()
+                .andExpect(jsonPath("$.sizes[0].sizeName").value(sizeName))
+                .andExpect(jsonPath("$.sizes[0].color").value(color))
+                .andExpect(jsonPath("$.sizes[0].stockQuantity").value(stockQuantity));
     }
 
     @Então("o sistema deve retornar o status HTTP {int} Created")

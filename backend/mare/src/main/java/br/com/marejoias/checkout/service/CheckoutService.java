@@ -92,6 +92,7 @@ public class CheckoutService {
             OrderItem orderItem = OrderItem.builder()
                     .product(productSize.getProduct())
                     .size(productSize.getSizeName())
+                    .color(productSize.getColor())
                     .quantity(itemDto.quantity())
                     .unitPriceCentsSnapshot(productSize.getProduct().getPriceCents())
                     .productNameSnapshot(productSize.getProduct().getName())

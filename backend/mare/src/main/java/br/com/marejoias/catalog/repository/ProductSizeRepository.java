@@ -34,4 +34,12 @@ public interface ProductSizeRepository extends JpaRepository<ProductSize, UUID> 
     @Query("select ps from ProductSize ps where ps.product.id = :productId and ps.sizeName = :sizeName")
     Optional<ProductSize> findByProductIdAndSizeNameForUpdate(@Param("productId") UUID productId,
                                                               @Param("sizeName") String sizeName);
+
+    // Lock pessimista por produto + tamanho + cor: usado no estorno de estoque
+    // quando o item do pedido possui o snapshot de cor/banho.
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select ps from ProductSize ps where ps.product.id = :productId and ps.sizeName = :sizeName and ps.color = :color")
+    Optional<ProductSize> findByProductIdAndSizeNameAndColorForUpdate(@Param("productId") UUID productId,
+                                                                     @Param("sizeName") String sizeName,
+                                                                     @Param("color") String color);
 }

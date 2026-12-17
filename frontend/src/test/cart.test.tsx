@@ -107,6 +107,56 @@ describe("CartProvider / useCart", () => {
     expect(getCart().items[0]?.quantity).toBe(1);
   });
 
+  it("cria linhas distintas para a mesma joia e tamanho com cores diferentes", () => {
+    renderCart();
+
+    act(() => {
+      getCart().addItem(anel, "17", "size-17-prata", 1, "Prata");
+    });
+    act(() => {
+      getCart().addItem(anel, "17", "size-17-dourado", 2, "Dourado");
+    });
+
+    expect(getCart().items).toHaveLength(2);
+    expect(getCart().items[0]).toMatchObject({
+      size: "17",
+      sizeId: "size-17-prata",
+      color: "Prata",
+      quantity: 1,
+    });
+    expect(getCart().items[1]).toMatchObject({
+      size: "17",
+      sizeId: "size-17-dourado",
+      color: "Dourado",
+      quantity: 2,
+    });
+    expect(getCart().itemCount).toBe(3);
+  });
+
+  it("atualiza e remove apenas a variação da cor selecionada", () => {
+    renderCart();
+
+    act(() => {
+      getCart().addItem(anel, "17", "size-17-prata", 1, "Prata");
+    });
+    act(() => {
+      getCart().addItem(anel, "17", "size-17-dourado", 2, "Dourado");
+    });
+    act(() => {
+      getCart().updateQuantity(anel.id, "17", 5, "Dourado");
+    });
+
+    expect(getCart().items.find((item) => item.color === "Dourado")?.quantity).toBe(5);
+    expect(getCart().items.find((item) => item.color === "Prata")?.quantity).toBe(1);
+
+    act(() => {
+      getCart().removeItem(anel.id, "17", "Prata");
+    });
+
+    expect(getCart().items).toHaveLength(1);
+    expect(getCart().items[0]).toMatchObject({ color: "Dourado", quantity: 5 });
+  });
+
   it("remove item por productId + tamanho", () => {
     renderCart();
 

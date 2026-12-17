@@ -65,17 +65,58 @@ const isPrata925Product = (product: Product): boolean => {
   );
 };
 
+const getMetallicSwatchClass = (color: string): string => {
+  const normalized = color.toLowerCase();
+
+  if (normalized.includes("prata")) {
+    return "bg-gradient-to-br from-slate-100 via-slate-300 to-slate-500";
+  }
+  if (normalized.includes("dourado") || normalized.includes("ouro")) {
+    return "bg-gradient-to-br from-yellow-100 via-amber-400 to-amber-600";
+  }
+  if (normalized.includes("ros")) {
+    return "bg-gradient-to-br from-rose-100 via-rose-300 to-rose-500";
+  }
+
+  return "bg-gradient-to-br from-slate-200 to-slate-400";
+};
+
+const normalizeColor = (color?: string | null): string | null => color?.trim() || null;
+
 function ProductPage() {
   const { product, relatedProducts } = Route.useLoaderData();
-  
-  const initialSize = product.sizes && product.sizes.length > 0 ? product.sizes[0].sizeName : "Único";
-  const [size, setSize] = useState(initialSize);
   const showPrata925Guarantee = isPrata925Product(product);
-  
-  // 1. Lógica de Stock: Encontra o stock do tamanho selecionado
-  const selectedSizeObj = product.sizes?.find((s) => s.sizeName === size);
+
+  const sizes = useMemo(() => product.sizes ?? [], [product.sizes]);
+  const colorOptions = useMemo(() => {
+    const seen = new Set<string>();
+    const colors: string[] = [];
+
+    for (const sizeObj of sizes) {
+      const color = normalizeColor(sizeObj.color);
+      if (color && !seen.has(color)) {
+        seen.add(color);
+        colors.push(color);
+      }
+    }
+
+    return colors;
+  }, [sizes]);
+  const hasColorSelector = colorOptions.length > 0;
+
+  const [selectedColor, setSelectedColor] = useState<string | null>(colorOptions[0] ?? null);
+  const filteredSizes = useMemo(() => {
+    if (!hasColorSelector) return sizes;
+    return sizes.filter((sizeObj) => normalizeColor(sizeObj.color) === selectedColor);
+  }, [sizes, hasColorSelector, selectedColor]);
+  const [selectedSizeId, setSelectedSizeId] = useState<string>(() => filteredSizes[0]?.id ?? "");
+
+  // 1. Lógica de Stock: Encontra o stock da combinação (cor + tamanho) selecionada
+  const selectedSizeObj =
+    filteredSizes.find((sizeObj) => sizeObj.id === selectedSizeId) ?? filteredSizes[0];
+  const selectedSizeName = selectedSizeObj?.sizeName ?? "Único";
   const availableStock = selectedSizeObj ? selectedSizeObj.stockQuantity : 0;
-  
+
   // 2. Inicia com 1 se tiver stock, 0 se estiver esgotado
   const [quantity, setQuantity] = useState(availableStock > 0 ? 1 : 0);
   const { addItem } = useCart();
@@ -99,6 +140,21 @@ function ProductPage() {
   useEffect(() => {
     setSelectedImageIndex(0);
   }, [product.id]);
+
+  useEffect(() => {
+    setSelectedColor(colorOptions[0] ?? null);
+    const firstSize =
+      colorOptions.length > 0
+        ? sizes.find((sizeObj) => normalizeColor(sizeObj.color) === colorOptions[0])
+        : sizes[0];
+    setSelectedSizeId(firstSize?.id ?? "");
+  }, [product.id, colorOptions, sizes]);
+
+  const handleSelectColor = (color: string) => {
+    setSelectedColor(color);
+    const firstSize = sizes.find((sizeObj) => normalizeColor(sizeObj.color) === color);
+    setSelectedSizeId(firstSize?.id ?? "");
+  };
 
   const showPreviousImage = () => {
     setSelectedImageIndex((index) =>
@@ -128,10 +184,10 @@ function ProductPage() {
     };
   }, []);
 
-  // 3. Atualiza a quantidade limite ao trocar de tamanho
+  // 3. Atualiza a quantidade limite ao trocar de cor ou tamanho
   useEffect(() => {
     setQuantity(availableStock > 0 ? 1 : 0);
-  }, [size, availableStock]);
+  }, [selectedSizeObj?.id, availableStock]);
 
   const suggestions = relatedProducts
     .filter((item: Product) => item.id !== product.id)
@@ -208,18 +264,57 @@ function ProductPage() {
             
             <p className="mt-8 leading-7 text-muted-foreground">{product.description}</p>
             
+            {hasColorSelector && (
+              <div className="mt-9">
+                <div className="mb-4 flex justify-between">
+                  <span className="text-[11px] font-bold uppercase tracking-widest">
+                    Escolha a cor
+                  </span>
+                </div>
+                <div
+                  role="group"
+                  aria-label="Escolha a cor"
+                  className="flex flex-wrap gap-2"
+                >
+                  {colorOptions.map((color) => {
+                    const selected = selectedColor === color;
+
+                    return (
+                      <button
+                        key={color}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => handleSelectColor(color)}
+                        className={`inline-flex items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium transition-colors ${
+                          selected
+                            ? "border-foreground bg-foreground text-background"
+                            : "border-input bg-background text-foreground hover:bg-muted"
+                        }`}
+                      >
+                        <span
+                          aria-hidden="true"
+                          className={`size-3.5 rounded-full border border-black/10 ${getMetallicSwatchClass(color)}`}
+                        />
+                        {color}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <div className="mt-9">
               <div className="mb-4 flex justify-between">
                 <span className="text-[11px] font-bold uppercase tracking-widest">Escolha o tamanho</span>
                 <button className="text-xs underline underline-offset-4">Guia de medidas</button>
               </div>
               <div className="flex flex-wrap gap-2">
-                {product.sizes?.map((sizeObj: ProductSize) => (
-                  <Button 
-                    key={sizeObj.id} 
-                    type="button" 
-                    variant={size === sizeObj.sizeName ? "default" : "outline"} 
-                    onClick={() => setSize(sizeObj.sizeName)}
+                {filteredSizes.map((sizeObj: ProductSize) => (
+                  <Button
+                    key={sizeObj.id}
+                    type="button"
+                    variant={selectedSizeObj?.id === sizeObj.id ? "default" : "outline"}
+                    onClick={() => setSelectedSizeId(sizeObj.id)}
                   >
                     {sizeObj.sizeName}
                   </Button>
@@ -255,7 +350,15 @@ function ProductPage() {
                 size="lg" 
                 className="flex-1" 
                 disabled={availableStock === 0}
-                onClick={() => addItem(product, size, selectedSizeObj?.id || "", quantity)}
+                onClick={() =>
+                  addItem(
+                    product,
+                    selectedSizeName,
+                    selectedSizeObj?.id || "",
+                    quantity,
+                    hasColorSelector ? selectedColor : null
+                  )
+                }
               >
                 {availableStock === 0 ? "Esgotado" : "Adicionar ao carrinho"}
               </Button>
