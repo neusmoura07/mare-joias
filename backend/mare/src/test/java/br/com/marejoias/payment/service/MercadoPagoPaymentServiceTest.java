@@ -403,6 +403,82 @@ class MercadoPagoPaymentServiceTest {
         assertEquals("Referência externa do pagamento inválida", exception.getMessage());
     }
 
+    @Test
+    @DisplayName("Deve enviar item consolidado com desconto e frete batendo exatamente com totalAmountCents")
+    void shouldSendConsolidatedDiscountedItemPlusFreightMatchingOrderTotal() {
+        Order order = order();
+        order.setCouponCode("POUPANCA10");
+        order.setDiscountCents(1000);
+        order.setShippingFeeCents(700);
+        order.setTotalAmountCents(9700); // 10000 - 1000 + 700
+        Preference preference = mock(Preference.class);
+        when(preference.getId()).thenReturn("pref-123");
+        when(preference.getInitPoint()).thenReturn(PREFERENCE_URL);
+        service.preference = preference;
+
+        service.createPaymentPreference(order, items());
+
+        List<PreferenceItemRequest> requestItems = service.lastPreferenceRequest.getItems();
+        assertEquals(2, requestItems.size());
+
+        PreferenceItemRequest consolidated = requestItems.get(0);
+        assertEquals(1, consolidated.getQuantity());
+        assertEquals(0, consolidated.getUnitPrice().compareTo(new BigDecimal("90.00")));
+        assertTrue(consolidated.getTitle().contains(ORDER_ID.toString()));
+        assertTrue(consolidated.getTitle().contains("POUPANCA10"));
+        assertTrue(consolidated.getUnitPrice().signum() >= 0);
+
+        PreferenceItemRequest freight = requestItems.get(1);
+        assertEquals("Frete", freight.getTitle());
+        assertEquals(0, freight.getUnitPrice().compareTo(new BigDecimal("7.00")));
+
+        BigDecimal itemsTotal = requestItems.stream()
+                .map(item -> item.getUnitPrice().multiply(BigDecimal.valueOf(item.getQuantity())))
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+        assertEquals(0, itemsTotal.compareTo(new BigDecimal("97.00")));
+        assertEquals(0, itemsTotal.movePointRight(2).compareTo(
+                BigDecimal.valueOf(order.getTotalAmountCents())));
+    }
+
+    @Test
+    @DisplayName("Deve enviar apenas item consolidado quando há desconto e frete grátis")
+    void shouldSendOnlyConsolidatedItemWhenFreeShippingWithDiscount() {
+        Order order = order();
+        order.setCouponCode("FIXO20");
+        order.setDiscountCents(2000);
+        order.setShippingFeeCents(0);
+        order.setTotalAmountCents(8000);
+        Preference preference = mock(Preference.class);
+        when(preference.getId()).thenReturn("pref-123");
+        when(preference.getInitPoint()).thenReturn(PREFERENCE_URL);
+        service.preference = preference;
+
+        service.createPaymentPreference(order, items());
+
+        List<PreferenceItemRequest> requestItems = service.lastPreferenceRequest.getItems();
+        assertEquals(1, requestItems.size());
+        assertEquals("Pedido " + ORDER_ID + " - Cupom FIXO20", requestItems.get(0).getTitle());
+        assertEquals(0, requestItems.get(0).getUnitPrice().compareTo(new BigDecimal("80.00")));
+        assertTrue(requestItems.get(0).getUnitPrice().signum() > 0);
+    }
+
+    @Test
+    @DisplayName("Deve manter itens individuais quando discountCents é zero ou nulo")
+    void shouldKeepIndividualItemsWhenNoDiscount() {
+        Order order = order();
+        order.setDiscountCents(0);
+        Preference preference = mock(Preference.class);
+        when(preference.getId()).thenReturn("pref-123");
+        when(preference.getInitPoint()).thenReturn(PREFERENCE_URL);
+        service.preference = preference;
+
+        service.createPaymentPreference(order, items());
+
+        List<PreferenceItemRequest> requestItems = service.lastPreferenceRequest.getItems();
+        assertEquals(1, requestItems.size());
+        assertEquals("Anel de Prata (Tam: 18)", requestItems.get(0).getTitle());
+    }
+
     private static final class TestableMercadoPagoPaymentService extends MercadoPagoPaymentService {
 
         private Preference preference;

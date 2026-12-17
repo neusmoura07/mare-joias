@@ -1,6 +1,7 @@
 package br.com.marejoias.checkout.repository;
 
 import br.com.marejoias.checkout.domain.entity.Order;
+import br.com.marejoias.checkout.domain.entity.OrderStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -19,5 +20,7 @@ public interface OrderRepository extends JpaRepository<Order, UUID> {
     Order findTopByOrderByCreatedAtDesc();
 
     List<Order> findAllByOrderByCreatedAtDesc();
+
+    boolean existsByUserIdAndStatusNot(UUID userId, OrderStatus status);
 
 }

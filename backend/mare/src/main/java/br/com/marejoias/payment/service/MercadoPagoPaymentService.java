@@ -60,26 +60,50 @@ public class MercadoPagoPaymentService {
                     + "&status=approved&payment_id=DEV-" + System.currentTimeMillis();
         }
 
-        List<PreferenceItemRequest> preferenceItems = new ArrayList<>(items.stream().map(item -> {
-            BigDecimal precoUnitario = new BigDecimal(item.getUnitPriceCentsSnapshot())
-                    .divide(new BigDecimal(100));
+        int shippingFeeCents = order.getShippingFeeCents() != null ? order.getShippingFeeCents() : 0;
+        boolean hasDiscount = order.getDiscountCents() != null && order.getDiscountCents() > 0;
+        List<PreferenceItemRequest> preferenceItems = new ArrayList<>();
 
-            String title = buildItemTitle(item);
+        if (hasDiscount) {
+            // A API do Mercado Pago não aceita unitPrice negativo. Com desconto,
+            // consolidamos os produtos em um único item já com o valor descontado
+            // para que a soma dos itens bata exatamente com totalAmountCents.
+            int totalAmountCents = order.getTotalAmountCents() != null ? order.getTotalAmountCents() : 0;
+            int discountedProductsCents = Math.max(0, totalAmountCents - shippingFeeCents);
 
-            return PreferenceItemRequest.builder()
-                    .id(item.getId().toString())
-                    .title(title)
-                    .quantity(item.getQuantity())
-                    .unitPrice(precoUnitario)
-                    .currencyId("BRL")
-                    .build();
-        }).toList());
+            if (discountedProductsCents > 0) {
+                BigDecimal precoConsolidado = BigDecimal.valueOf(discountedProductsCents)
+                        .movePointLeft(2);
+
+                preferenceItems.add(PreferenceItemRequest.builder()
+                        .id("pedido-" + order.getId())
+                        .title(buildDiscountedItemsTitle(order))
+                        .quantity(1)
+                        .unitPrice(precoConsolidado)
+                        .currencyId("BRL")
+                        .build());
+            }
+        } else {
+            items.stream().map(item -> {
+                BigDecimal precoUnitario = new BigDecimal(item.getUnitPriceCentsSnapshot())
+                        .divide(new BigDecimal(100));
+
+                String title = buildItemTitle(item);
+
+                return PreferenceItemRequest.builder()
+                        .id(item.getId().toString())
+                        .title(title)
+                        .quantity(item.getQuantity())
+                        .unitPrice(precoUnitario)
+                        .currencyId("BRL")
+                        .build();
+            }).forEach(preferenceItems::add);
+        }
 
         // O total do pedido já inclui o frete; o item precisa existir na preferência
         // para que a soma dos itens bata com totalAmountCents no Mercado Pago.
-        if (order.getShippingFeeCents() != null && order.getShippingFeeCents() > 0) {
-            BigDecimal freteUnitario = new BigDecimal(order.getShippingFeeCents())
-                    .divide(new BigDecimal(100));
+        if (shippingFeeCents > 0) {
+            BigDecimal freteUnitario = BigDecimal.valueOf(shippingFeeCents).movePointLeft(2);
 
             preferenceItems.add(PreferenceItemRequest.builder()
                     .id("frete")
@@ -130,6 +154,14 @@ public class MercadoPagoPaymentService {
         String color = item.getColor();
         String colorSuffix = (color != null && !color.isBlank()) ? " (Cor: " + color.trim() + ")" : "";
         return item.getProductNameSnapshot() + colorSuffix + " (Tam: " + item.getSize() + ")";
+    }
+
+    private String buildDiscountedItemsTitle(Order order) {
+        String title = "Pedido " + order.getId();
+        if (order.getCouponCode() != null && !order.getCouponCode().isBlank()) {
+            title += " - Cupom " + order.getCouponCode().trim();
+        }
+        return title;
     }
 
     /**

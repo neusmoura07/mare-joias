@@ -11,6 +11,8 @@ public record OrderHistoryDTO(
         OrderStatus status,
         Integer totalAmountCents,
         Integer shippingFeeCents,
+        Integer discountCents,
+        String couponCode,
         String shippingAddress,
         LocalDateTime createdAt,
         List<OrderItemHistoryDTO> items

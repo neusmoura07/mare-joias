@@ -170,6 +170,12 @@ function AdminLayout() {
           >
             Frete e Cidades
           </Link>
+          <Link
+            to="/admin/cupons"
+            className="block px-4 py-2 rounded-md hover:bg-slate-800 [&.active]:bg-slate-800 [&.active]:text-yellow-500 transition-colors"
+          >
+            Cupons
+          </Link>
         </nav>
 
         <div className="p-4">

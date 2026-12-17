@@ -38,6 +38,13 @@ public class Order {
     @Column(name = "shipping_address", columnDefinition = "TEXT")
     private String shippingAddress;
 
+    @Column(name = "coupon_code", length = 50)
+    private String couponCode;
+
+    @Builder.Default
+    @Column(name = "discount_cents", nullable = false)
+    private Integer discountCents = 0;
+
     @Column(name = "payment_gateway_id", length = 100)
     private String paymentGatewayId;
 

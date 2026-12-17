@@ -7,6 +7,7 @@ import br.com.marejoias.catalog.repository.ProductRepository;
 import br.com.marejoias.catalog.repository.ProductSizeRepository;
 import br.com.marejoias.checkout.repository.OrderItemRepository;
 import br.com.marejoias.checkout.repository.OrderRepository;
+import br.com.marejoias.coupon.repository.CouponRepository;
 import br.com.marejoias.customer.repository.AddressRepository;
 import br.com.marejoias.identity.repository.UserRepository;
 import br.com.marejoias.shipping.domain.entity.ShippingCity;
@@ -47,6 +48,9 @@ public class DatabaseHooks {
     private OrderItemRepository orderItemRepository;
 
     @Autowired
+    private CouponRepository couponRepository;
+
+    @Autowired
     private ShippingCityRepository shippingCityRepository;
 
     @Autowired
@@ -57,6 +61,7 @@ public class DatabaseHooks {
         // 2. Apagar PRIMEIRO as tabelas filhas do Checkout
         orderItemRepository.deleteAll();
         orderRepository.deleteAll();
+        couponRepository.deleteAll();
 
         // 3. Depois apagar as tabelas de Catálogo
         productImageRepository.deleteAll();
