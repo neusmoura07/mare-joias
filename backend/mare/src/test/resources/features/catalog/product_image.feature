@@ -39,3 +39,29 @@ Funcionalidade: Upload de Imagens do Produto
     Quando eu enviar um arquivo de imagem válido para a rota de upload de um produto inexistente
     Então a API de catálogo deve retornar o status HTTP 404
     E a API de catálogo deve retornar uma mensagem de erro informando "Produto não encontrado para atualização de imagem"
+
+  Cenário: Administrador adiciona múltiplas fotos na galeria e define a segunda como principal
+    Dado que estou autenticado na API como um Administrador
+    E existe um produto "Anel Solitário" cadastrado sem imagem
+    Quando eu adicionar a foto de galeria com URL "https://res.cloudinary.com/demo/image/upload/v1/foto1.jpg" neste produto
+    Então a API de catálogo deve retornar o status HTTP 201
+    Quando eu adicionar a foto de galeria com URL "https://res.cloudinary.com/demo/image/upload/v1/foto2.jpg" neste produto
+    Então a API de catálogo deve retornar o status HTTP 201
+    Quando eu definir a última foto adicionada como principal deste produto
+    Então a API de catálogo deve retornar o status HTTP 200
+    E o produto na base de dados deve ser atualizado com a URL "https://res.cloudinary.com/demo/image/upload/v1/foto2.jpg"
+
+  Cenário: Administrador remove a foto principal da galeria e a próxima é promovida
+    Dado que estou autenticado na API como um Administrador
+    E existe um produto "Brinco Maré" cadastrado sem imagem
+    Quando eu adicionar a foto de galeria com URL "https://res.cloudinary.com/demo/image/upload/v1/brinco1.jpg" neste produto
+    E eu adicionar a foto de galeria com URL "https://res.cloudinary.com/demo/image/upload/v1/brinco2.jpg" neste produto
+    Quando eu remover a primeira foto da galeria deste produto
+    Então a API de catálogo deve retornar o status HTTP 204
+    E o produto na base de dados deve ser atualizado com a URL "https://res.cloudinary.com/demo/image/upload/v1/brinco2.jpg"
+
+  Cenário: Impedir acesso de clientes comuns na rota de galeria de imagens
+    Dado que estou autenticado na API como um Cliente Comum
+    E existe um produto "Pulseira Maré" cadastrado sem imagem
+    Quando eu adicionar a foto de galeria com URL "https://res.cloudinary.com/demo/image/upload/v1/pulseira1.jpg" neste produto
+    Então a API de catálogo deve retornar o status HTTP 403

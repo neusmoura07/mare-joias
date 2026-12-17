@@ -13,6 +13,7 @@ import br.com.marejoias.catalog.exception.DuplicateSkuException;
 import br.com.marejoias.catalog.exception.DuplicateSlugException;
 import br.com.marejoias.catalog.repository.CategoryRepository;
 import br.com.marejoias.catalog.repository.MaterialRepository;
+import br.com.marejoias.catalog.repository.ProductImageRepository;
 import br.com.marejoias.catalog.repository.ProductRepository;
 import br.com.marejoias.catalog.repository.ProductSizeRepository;
 import br.com.marejoias.catalog.service.ImageStorageService;
@@ -52,6 +53,9 @@ class ProductServiceTest {
 
     @Mock
     private ProductSizeRepository productSizeRepository;
+
+    @Mock
+    private ProductImageRepository productImageRepository;
 
     @Mock
     private ImageStorageService imageStorageService; // Adicionado mock para o novo serviço

@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { Minus, Plus, ShieldCheck, Truck } from "lucide-react";
+import { ChevronLeft, ChevronRight, Minus, Plus, ShieldCheck, Truck } from "lucide-react";
 import { useCart } from "@/contexts/cart-context";
 import { formatCurrency } from "@/lib/format";
 import { Button } from "@/components/ui/button";
@@ -80,6 +80,37 @@ function ProductPage() {
   const [quantity, setQuantity] = useState(availableStock > 0 ? 1 : 0);
   const { addItem } = useCart();
   const [shippingConfig, setShippingConfig] = useState<ShippingConfigDto>(DEFAULT_SHIPPING_CONFIG);
+  const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+
+  const galleryImages = useMemo(() => {
+    const galleryUrls = [...(product.images ?? [])]
+      .sort((a, b) => a.displayOrder - b.displayOrder)
+      .map((image) => image.imageUrl?.trim())
+      .filter((url): url is string => Boolean(url));
+    const coverUrl = product.imageUrl?.trim();
+    const orderedUrls = coverUrl ? [coverUrl, ...galleryUrls] : galleryUrls;
+
+    return Array.from(new Set(orderedUrls));
+  }, [product.imageUrl, product.images]);
+
+  const selectedImageUrl = galleryImages[selectedImageIndex] ?? product.imageUrl;
+  const hasMultipleImages = galleryImages.length > 1;
+
+  useEffect(() => {
+    setSelectedImageIndex(0);
+  }, [product.id]);
+
+  const showPreviousImage = () => {
+    setSelectedImageIndex((index) =>
+      galleryImages.length > 0 ? (index - 1 + galleryImages.length) % galleryImages.length : 0
+    );
+  };
+
+  const showNextImage = () => {
+    setSelectedImageIndex((index) =>
+      galleryImages.length > 0 ? (index + 1) % galleryImages.length : 0
+    );
+  };
 
   useEffect(() => {
     let active = true;
@@ -110,7 +141,63 @@ function ProductPage() {
     <main>
       <div className="mx-auto grid max-w-[1440px] lg:grid-cols-[1.15fr_0.85fr]">
         <div className="bg-ivory">
-          <img src={product.imageUrl} alt={product.name} width={1008} height={1008} className="aspect-square h-full w-full object-cover" />
+          <div className="relative">
+            <img
+              src={selectedImageUrl}
+              alt={product.name}
+              width={1008}
+              height={1008}
+              className="aspect-square h-full w-full object-cover"
+            />
+            {hasMultipleImages && (
+              <>
+                <button
+                  type="button"
+                  aria-label="Imagem anterior"
+                  onClick={showPreviousImage}
+                  className="absolute left-4 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-foreground shadow-sm transition-colors hover:bg-white"
+                >
+                  <ChevronLeft className="size-5" />
+                </button>
+                <button
+                  type="button"
+                  aria-label="Próxima imagem"
+                  onClick={showNextImage}
+                  className="absolute right-4 top-1/2 flex size-10 -translate-y-1/2 items-center justify-center rounded-full bg-white/85 text-foreground shadow-sm transition-colors hover:bg-white"
+                >
+                  <ChevronRight className="size-5" />
+                </button>
+              </>
+            )}
+          </div>
+          {hasMultipleImages && (
+            <div
+              role="group"
+              aria-label="Miniaturas da galeria"
+              className="flex gap-3 overflow-x-auto px-5 pb-5 pt-4 sm:px-12 lg:px-16"
+            >
+              {galleryImages.map((imageUrl, index) => (
+                <button
+                  key={`${imageUrl}-${index}`}
+                  type="button"
+                  aria-label={`Ver imagem ${index + 1}`}
+                  aria-pressed={index === selectedImageIndex}
+                  onClick={() => setSelectedImageIndex(index)}
+                  className={`size-20 flex-shrink-0 overflow-hidden rounded-md border-2 transition-colors ${
+                    index === selectedImageIndex
+                      ? "border-gold"
+                      : "border-transparent opacity-70 hover:opacity-100"
+                  }`}
+                >
+                  <img
+                    src={imageUrl}
+                    alt={`Miniatura ${index + 1} de ${product.name}`}
+                    className="h-full w-full object-cover"
+                  />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         <div className="flex items-center px-5 py-12 sm:px-12 lg:px-16">
           <div className="w-full max-w-lg">

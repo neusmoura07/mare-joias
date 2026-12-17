@@ -1,10 +1,14 @@
 import { createFileRoute, useNavigate } from '@tanstack/react-router'
-import { useEffect, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
-import { Image, Layers, Sparkles, Tag, type LucideIcon } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent, type ReactNode } from 'react'
+import { Image, Layers, Sparkles, Tag, Trash2, type LucideIcon } from 'lucide-react'
 import { httpPost } from '@/lib/http'
+import { getStoredToken } from '@/lib/auth'
 import { LoadingOverlay } from '@/components/ui/spinner'
 import { getCategories, type CategoryDto } from '@/services/categoryService'
 import { getMaterials, type MaterialDto } from '@/services/materialService'
+import { uploadProductGalleryImage } from '@/services/productService'
+
+const MAX_GALLERY_IMAGES = 6
 
 export const Route = createFileRoute('/admin/produtos/novo')({
   component: NovoProdutoAdmin,
@@ -64,6 +68,49 @@ function NovoProdutoAdmin() {
 
   const [status, setStatus] = useState('')
   const [saving, setSaving] = useState(false)
+  const [uploadingImages, setUploadingImages] = useState(false)
+  const [selectedImages, setSelectedImages] = useState<File[]>([])
+  const [imagesError, setImagesError] = useState('')
+  const imagesInputRef = useRef<HTMLInputElement | null>(null)
+
+  const previewUrls = useMemo(
+    () =>
+      selectedImages.map((file) =>
+        typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
+          ? URL.createObjectURL(file)
+          : ''
+      ),
+    [selectedImages]
+  )
+
+  useEffect(
+    () => () => {
+      previewUrls.forEach((url) => {
+        if (url) URL.revokeObjectURL(url)
+      })
+    },
+    [previewUrls]
+  )
+
+  const handleImagesChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const files = Array.from(event.target.files ?? [])
+    setImagesError('')
+
+    if (files.length > MAX_GALLERY_IMAGES) {
+      setSelectedImages([])
+      setImagesError(`Selecione no máximo ${MAX_GALLERY_IMAGES} fotos.`)
+      event.target.value = ''
+      return
+    }
+
+    setSelectedImages(files)
+  }
+
+  const handleRemoveSelectedImage = (index: number) => {
+    setSelectedImages((prev) => prev.filter((_, itemIndex) => itemIndex !== index))
+    setImagesError('')
+    if (imagesInputRef.current) imagesInputRef.current.value = ''
+  }
 
   // Popula o seletor com as categorias ativas vindas da API.
   useEffect(() => {
@@ -147,7 +194,30 @@ function NovoProdutoAdmin() {
         errorMessage: 'Falha ao guardar a joia.',
       })
 
-      alert('Joia criada! A redirecionar para adicionar imagem e tamanhos...')
+      const token = getStoredToken()
+
+      if (selectedImages.length > 0) {
+        setUploadingImages(true)
+        setStatus('A enviar fotos para a galeria...')
+
+        try {
+          if (!token) {
+            throw new Error('Sua sessão expirou. Faça login novamente para enviar as fotos.')
+          }
+
+          for (const file of selectedImages) {
+            await uploadProductGalleryImage(produtoCriado.id, file, token)
+          }
+        } catch (uploadError) {
+          const message =
+            uploadError instanceof Error ? uploadError.message : 'Erro ao enviar as fotos.'
+          alert(`Joia criada, mas ocorreu um erro ao enviar as fotos: ${message}`)
+        } finally {
+          setUploadingImages(false)
+        }
+      }
+
+      alert('Joia criada! A redirecionar para gerir a galeria e os tamanhos...')
 
       // Redireciona automaticamente para a tela de edição usando o novo ID
       navigate({
@@ -166,8 +236,8 @@ function NovoProdutoAdmin() {
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-slate-800">Adicionar Nova Joia</h1>
         <p className="mt-2 text-sm text-slate-500">
-          Passo 1 de 2: preencha as informações básicas em cada secção. Poderá fazer o upload da
-          foto e adicionar a grelha de tamanhos no próximo ecrã.
+          Passo 1 de 2: preencha as informações básicas em cada secção. Selecione já as fotos da
+          galeria; também poderá geri-las e adicionar a grelha de tamanhos no próximo ecrã.
         </p>
       </div>
 
@@ -358,19 +428,74 @@ function NovoProdutoAdmin() {
 
         <FormSection
           number={4}
-          title="Imagem do produto"
-          description="A foto é enviada no passo seguinte, depois de a joia ser criada."
+          title="Fotos do produto"
+          description="Selecione até 6 fotos para a galeria; serão enviadas depois de criar a joia."
           icon={Image}
         >
-          <div className="flex flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed border-slate-300 bg-slate-50 px-6 py-8 text-center">
-            <Image className="size-8 text-slate-400" />
-            <p className="text-sm font-medium text-slate-600">
-              Nenhuma imagem selecionada ainda
-            </p>
-            <p className="max-w-md text-xs text-slate-500">
-              Ao criar a joia será redirecionado para o ecrã de edição, onde poderá enviar a imagem
-              e gerir os tamanhos e o estoque.
-            </p>
+          {selectedImages.length > 0 ? (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+              {selectedImages.map((file, index) => (
+                <div
+                  key={`${file.name}-${index}`}
+                  className="overflow-hidden rounded-md border border-slate-200 bg-white"
+                >
+                  <div className="aspect-square bg-slate-100">
+                    {previewUrls[index] ? (
+                      <img
+                        src={previewUrls[index]}
+                        alt={`Pré-visualização ${index + 1} de ${file.name}`}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <div className="flex h-full items-center justify-center">
+                        <Image className="size-8 text-slate-400" />
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between gap-2 p-2">
+                    <span className="truncate text-xs text-slate-600">{file.name}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveSelectedImage(index)}
+                      aria-label={`Remover ${file.name}`}
+                      className="inline-flex flex-shrink-0 items-center justify-center rounded-md p-1 text-red-600 transition-colors hover:bg-red-50"
+                    >
+                      <Trash2 className="size-3" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className="flex flex-col items-center justify-center gap-2 rounded-md border-2 border-dashed border-slate-300 bg-slate-50 px-6 py-8 text-center">
+              <Image className="size-8 text-slate-400" />
+              <p className="text-sm font-medium text-slate-600">
+                Nenhuma imagem selecionada ainda
+              </p>
+              <p className="max-w-md text-xs text-slate-500">
+                Selecione fotos abaixo para as enviar para a galeria assim que a joia for criada.
+              </p>
+            </div>
+          )}
+
+          <div>
+            <label htmlFor="produto-imagens" className="block text-sm font-medium text-gray-700">
+              Fotos da galeria (até {MAX_GALLERY_IMAGES})
+            </label>
+            <input
+              ref={imagesInputRef}
+              id="produto-imagens"
+              type="file"
+              accept="image/*"
+              multiple
+              onChange={handleImagesChange}
+              className="mt-1 block w-full rounded-md border border-gray-300 p-2 text-sm text-slate-500 file:mr-4 file:rounded-md file:border-0 file:bg-yellow-50 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-yellow-700 hover:file:bg-yellow-100"
+            />
+            {imagesError && (
+              <p role="alert" className="mt-1 text-xs text-red-600">
+                {imagesError}
+              </p>
+            )}
           </div>
         </FormSection>
 
@@ -384,7 +509,7 @@ function NovoProdutoAdmin() {
           {status && <p className="mt-4 text-center font-medium text-slate-700">{status}</p>}
         </div>
       </form>
-      <LoadingOverlay show={saving} />
+      <LoadingOverlay show={saving || uploadingImages} />
     </div>
   )
 }

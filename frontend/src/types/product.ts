@@ -22,10 +22,18 @@ export interface Product {
   categorySlug: string;
 }
 
+// Mapeia o ProductImageDTO do Java
+export interface ProductImageItem {
+  id: string;
+  imageUrl: string;
+  displayOrder: number;
+}
+
 // Mapeia o ProductDetailDTO do Java (Usado na Página de Detalhes da Joia)
 export interface ProductDetail extends Product {
   materialId?: string | null;
   sizes: ProductSize[];
+  images?: ProductImageItem[];
 }
 
 // Interface genérica para mapear o Page<T> do Spring Boot

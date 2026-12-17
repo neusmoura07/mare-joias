@@ -1,5 +1,6 @@
 import { createElement, type ComponentType, type ReactNode } from "react";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { Route as ProdutoRoute } from "@/routes/produto.$slug";
@@ -156,5 +157,108 @@ describe("ProductPage — estoque e garantia Prata 925", () => {
 
     expect(await screen.findByText("Frete calculado no checkout")).toBeInTheDocument();
     expect(screen.queryByText(/Frete grátis acima de/)).not.toBeInTheDocument();
+  });
+});
+
+describe("ProductPage — galeria de imagens", () => {
+  it("exibe miniaturas clicáveis e troca a imagem principal ao selecionar", async () => {
+    const user = userEvent.setup();
+
+    renderProduct(
+      makeProduct({
+        imageUrl: "https://example.com/anel-1.jpg",
+        images: [
+          { id: "img-1", imageUrl: "https://example.com/anel-1.jpg", displayOrder: 0 },
+          { id: "img-2", imageUrl: "https://example.com/anel-2.jpg", displayOrder: 1 },
+          { id: "img-3", imageUrl: "https://example.com/anel-3.jpg", displayOrder: 2 },
+        ],
+      })
+    );
+
+    expect(await screen.findByText("Frete grátis acima de R$ 199,99")).toBeInTheDocument();
+
+    const mainImage = screen.getByRole("img", { name: "Anel Maré" });
+    expect(mainImage).toHaveAttribute("src", "https://example.com/anel-1.jpg");
+    expect(screen.getAllByRole("button", { name: /Ver imagem/ })).toHaveLength(3);
+
+    const secondThumbnail = screen.getByRole("button", { name: "Ver imagem 2" });
+    expect(secondThumbnail).toHaveAttribute("aria-pressed", "false");
+
+    await user.click(secondThumbnail);
+
+    expect(mainImage).toHaveAttribute("src", "https://example.com/anel-2.jpg");
+    expect(secondThumbnail).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("navega entre as imagens com os botões anterior e próxima em ciclo", async () => {
+    const user = userEvent.setup();
+
+    renderProduct(
+      makeProduct({
+        imageUrl: "https://example.com/anel-1.jpg",
+        images: [
+          { id: "img-1", imageUrl: "https://example.com/anel-1.jpg", displayOrder: 0 },
+          { id: "img-2", imageUrl: "https://example.com/anel-2.jpg", displayOrder: 1 },
+          { id: "img-3", imageUrl: "https://example.com/anel-3.jpg", displayOrder: 2 },
+        ],
+      })
+    );
+
+    expect(await screen.findByText("Frete grátis acima de R$ 199,99")).toBeInTheDocument();
+
+    const mainImage = screen.getByRole("img", { name: "Anel Maré" });
+    const nextButton = screen.getByRole("button", { name: "Próxima imagem" });
+    const previousButton = screen.getByRole("button", { name: "Imagem anterior" });
+
+    await user.click(nextButton);
+    expect(mainImage).toHaveAttribute("src", "https://example.com/anel-2.jpg");
+
+    await user.click(nextButton);
+    expect(mainImage).toHaveAttribute("src", "https://example.com/anel-3.jpg");
+
+    await user.click(nextButton);
+    expect(mainImage).toHaveAttribute("src", "https://example.com/anel-1.jpg");
+
+    await user.click(previousButton);
+    expect(mainImage).toHaveAttribute("src", "https://example.com/anel-3.jpg");
+  });
+
+  it("ordena a galeria por displayOrder e não duplica a foto de capa", async () => {
+    const user = userEvent.setup();
+
+    renderProduct(
+      makeProduct({
+        imageUrl: "https://example.com/anel-1.jpg",
+        images: [
+          { id: "img-2", imageUrl: "https://example.com/anel-2.jpg", displayOrder: 1 },
+          { id: "img-1", imageUrl: "https://example.com/anel-1.jpg", displayOrder: 0 },
+        ],
+      })
+    );
+
+    expect(await screen.findByText("Frete grátis acima de R$ 199,99")).toBeInTheDocument();
+
+    const thumbnails = screen.getAllByRole("button", { name: /Ver imagem/ });
+    expect(thumbnails).toHaveLength(2);
+
+    await user.click(screen.getByRole("button", { name: "Ver imagem 2" }));
+    expect(screen.getByRole("img", { name: "Anel Maré" })).toHaveAttribute(
+      "src",
+      "https://example.com/anel-2.jpg"
+    );
+  });
+
+  it("mantém a imagem única sem controles de galeria quando não há fotos adicionais", async () => {
+    renderProduct(makeProduct({ imageUrl: "https://example.com/anel-unico.jpg" }));
+
+    expect(await screen.findByText("Frete grátis acima de R$ 199,99")).toBeInTheDocument();
+
+    expect(screen.getByRole("img", { name: "Anel Maré" })).toHaveAttribute(
+      "src",
+      "https://example.com/anel-unico.jpg"
+    );
+    expect(screen.queryByRole("button", { name: /Ver imagem/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Próxima imagem" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Imagem anterior" })).not.toBeInTheDocument();
   });
 });

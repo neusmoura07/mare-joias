@@ -8,7 +8,7 @@ import { LoadingOverlay } from '@/components/ui/spinner'
 import { getStoredToken } from '@/lib/auth'
 import { getAdminCategories, type CategoryDto } from '@/services/categoryService'
 import { getAdminMaterials, type MaterialDto } from '@/services/materialService'
-import type { ProductSize } from '@/types/product'
+import type { ProductImageItem, ProductSize } from '@/types/product'
 
 export const Route = createFileRoute('/admin/produtos/$id/editar')({
   component: EditarProdutoAdmin,
@@ -24,6 +24,7 @@ interface ProdutoAdminDetalhe {
   imageUrl: string | null
   isFeatured?: boolean
   sizes: ProductSize[] | null
+  images?: ProductImageItem[] | null
 }
 
 function FormSection({
@@ -65,6 +66,7 @@ function EditarProdutoAdmin() {
   const [saving, setSaving] = useState(false)
   const [status, setStatus] = useState('')
   const [initialSizes, setInitialSizes] = useState<ProductSize[]>([])
+  const [galleryImages, setGalleryImages] = useState<ProductImageItem[]>([])
   const [categories, setCategories] = useState<CategoryDto[]>([])
   const [categoriesError, setCategoriesError] = useState('')
   const [materials, setMaterials] = useState<MaterialDto[]>([])
@@ -102,6 +104,7 @@ function EditarProdutoAdmin() {
         })
         setLegacyMaterial(data.material ?? '')
         setInitialSizes(data.sizes ?? [])
+        setGalleryImages(data.images ?? [])
       } catch (error) {
         setStatus(error instanceof Error ? error.message : 'Erro de conexão.')
       } finally {
@@ -226,7 +229,8 @@ function EditarProdutoAdmin() {
         <div>
           <h1 className="text-2xl font-bold text-slate-800">Editar Joia</h1>
           <p className="mt-2 text-sm text-slate-500">
-            Actualize os dados em cada secção, a imagem e a grelha de tamanhos da peça.
+            Actualize os dados em cada secção, a imagem principal, a galeria e a grelha de tamanhos
+            da peça.
           </p>
         </div>
         <Link to="/admin/produtos" className="text-sm text-slate-500 hover:text-slate-800">
@@ -390,8 +394,8 @@ function EditarProdutoAdmin() {
 
         <FormSection
           number={4}
-          title="Imagem do produto"
-          description="Prévia atual e envio de uma nova foto para a loja."
+          title="Imagem principal"
+          description="Prévia da foto de capa atual da joia."
           icon={Image}
         >
           <div className="flex flex-wrap items-center gap-4 rounded-md border border-slate-200 bg-slate-50 p-4">
@@ -408,12 +412,26 @@ function EditarProdutoAdmin() {
             </div>
             <p className="text-xs text-slate-500">
               {formData.imageUrl
-                ? 'Prévia da imagem atual. Envie um novo ficheiro para substituir.'
-                : 'Esta joia ainda não tem imagem. Envie um ficheiro abaixo.'}
+                ? 'Foto de capa atual. Para a substituir, defina outra foto como principal na galeria abaixo.'
+                : 'Esta joia ainda não tem foto de capa. Envie fotos na galeria abaixo.'}
             </p>
           </div>
+        </FormSection>
 
-          <ProductImageUpload productId={id} currentImageUrl={formData.imageUrl} />
+        <FormSection
+          number={5}
+          title="Galeria de fotos"
+          description="Adicione até 6 fotos, defina a foto principal e remova imagens da galeria."
+          icon={Image}
+        >
+          <ProductImageUpload
+            productId={id}
+            currentImageUrl={formData.imageUrl}
+            initialImages={galleryImages}
+            onPrimaryImageChange={(imageUrl) =>
+              setFormData((prev) => ({ ...prev, imageUrl }))
+            }
+          />
         </FormSection>
 
         <div className="rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
