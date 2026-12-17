@@ -54,6 +54,8 @@ public class OrderQueryService {
                 order.getStatus(),
                 order.getTotalAmountCents(),
                 order.getShippingFeeCents(),
+                order.getDiscountCents() != null ? order.getDiscountCents() : 0,
+                order.getCouponCode(),
                 order.getShippingAddress(),
                 order.getCreatedAt(),
                 items

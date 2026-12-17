@@ -10,5 +10,12 @@ public record CheckoutRequestDTO(
         UUID addressId,
 
         @NotEmpty(message = "O carrinho não pode estar vazio")
-        List<CheckoutItemDTO> items
-) {}
+        List<CheckoutItemDTO> items,
+
+        String couponCode
+) {
+    // Construtor auxiliar para retrocompatibilidade (checkout sem cupom)
+    public CheckoutRequestDTO(UUID addressId, List<CheckoutItemDTO> items) {
+        this(addressId, items, null);
+    }
+}

@@ -11,6 +11,7 @@ import br.com.marejoias.checkout.domain.entity.OrderItem;
 import br.com.marejoias.checkout.repository.OrderItemRepository;
 import br.com.marejoias.checkout.repository.OrderRepository;
 import br.com.marejoias.checkout.service.CheckoutService;
+import br.com.marejoias.coupon.service.CouponService;
 import br.com.marejoias.customer.domain.entity.Address;
 import br.com.marejoias.customer.repository.AddressRepository;
 import br.com.marejoias.identity.domain.entity.User;
@@ -56,6 +57,9 @@ class CheckoutServiceTest {
     private MercadoPagoPaymentService paymentService;
     @Mock
     private ShippingService shippingService;
+
+    @Mock
+    private CouponService couponService;
 
     @InjectMocks
     private CheckoutService checkoutService;
@@ -406,6 +410,163 @@ class CheckoutServiceTest {
 
         // Nenhum efeito colateral deve ocorrer antes da validação de posse
         verify(productSizeRepository, never()).findByIdForUpdate(any());
+        verify(productSizeRepository, never()).saveAll(any());
+        verify(orderRepository, never()).save(any(Order.class));
+        verify(orderItemRepository, never()).saveAll(any());
+        verify(paymentService, never()).createPaymentPreference(any(), any());
+    }
+
+    @Test
+    @DisplayName("Deve aplicar cupom percentual com lock, calcular frete grátis sobre o subtotal descontado e salvar couponCode/discountCents")
+    void shouldApplyPercentageCouponAndCalculateFreeShippingOnDiscountedSubtotal() {
+        UUID addressId = UUID.randomUUID();
+        UUID sizeId = UUID.randomUUID();
+
+        User user = userWithId(UUID.randomUUID());
+        Address address = addressOwnedBy(user);
+
+        Product product = Product.builder().name("Anel de Prata").priceCents(15000).build();
+        ProductSize productSize = ProductSize.builder()
+                .id(sizeId).product(product).sizeName("18").stockQuantity(10).build();
+
+        CheckoutRequestDTO requestDto = new CheckoutRequestDTO(
+                addressId,
+                List.of(new CheckoutItemDTO(sizeId, 2)), // subtotal 30000
+                "poupanca10"
+        );
+
+        when(userRepository.findByEmail(USER_EMAIL)).thenReturn(Optional.of(user));
+        when(addressRepository.findById(addressId)).thenReturn(Optional.of(address));
+        when(productSizeRepository.findByIdForUpdate(sizeId)).thenReturn(Optional.of(productSize));
+        when(shippingService.calculateRequiredFeeCents(address.getZipCode())).thenReturn(700);
+        when(couponService.consumeCoupon("poupanca10", 30000, user))
+                .thenReturn(new CouponService.CouponApplication("POUPANCA10", 3000));
+        when(shippingService.applyFreeShippingIfEligible(700, 27000)).thenReturn(700);
+        stubOrderIdOnSave();
+        when(paymentService.createPaymentPreference(any(Order.class), anyList())).thenReturn("https://mp");
+
+        checkoutService.processCheckout(USER_EMAIL, requestDto);
+
+        ArgumentCaptor<Order> orderCaptor = ArgumentCaptor.forClass(Order.class);
+        verify(orderRepository, atLeastOnce()).save(orderCaptor.capture());
+        Order savedOrder = orderCaptor.getAllValues().get(0);
+        assertEquals("POUPANCA10", savedOrder.getCouponCode());
+        assertEquals(3000, savedOrder.getDiscountCents());
+        assertEquals(700, savedOrder.getShippingFeeCents());
+        assertEquals(27700, savedOrder.getTotalAmountCents());
+
+        verify(couponService, times(1)).consumeCoupon("poupanca10", 30000, user);
+        verify(shippingService).applyFreeShippingIfEligible(700, 27000);
+    }
+
+    @Test
+    @DisplayName("Deve aplicar cupom fixo e zerar o frete quando o subtotal após desconto atinge o frete grátis")
+    void shouldApplyFixedCouponAndUseDiscountedSubtotalForFreeShipping() {
+        UUID addressId = UUID.randomUUID();
+        UUID sizeId = UUID.randomUUID();
+
+        User user = userWithId(UUID.randomUUID());
+        Address address = addressOwnedBy(user);
+
+        Product product = Product.builder().name("Colar de Prata").priceCents(30000).build();
+        ProductSize productSize = ProductSize.builder()
+                .id(sizeId).product(product).sizeName("Único").stockQuantity(3).build();
+
+        CheckoutRequestDTO requestDto = new CheckoutRequestDTO(
+                addressId,
+                List.of(new CheckoutItemDTO(sizeId, 1)),
+                "FIXO5000"
+        );
+
+        when(userRepository.findByEmail(USER_EMAIL)).thenReturn(Optional.of(user));
+        when(addressRepository.findById(addressId)).thenReturn(Optional.of(address));
+        when(productSizeRepository.findByIdForUpdate(sizeId)).thenReturn(Optional.of(productSize));
+        when(shippingService.calculateRequiredFeeCents(address.getZipCode())).thenReturn(700);
+        when(couponService.consumeCoupon("FIXO5000", 30000, user))
+                .thenReturn(new CouponService.CouponApplication("FIXO5000", 5000));
+        when(shippingService.applyFreeShippingIfEligible(700, 25000)).thenReturn(0);
+        stubOrderIdOnSave();
+        when(paymentService.createPaymentPreference(any(Order.class), anyList())).thenReturn("https://mp");
+
+        checkoutService.processCheckout(USER_EMAIL, requestDto);
+
+        ArgumentCaptor<Order> orderCaptor = ArgumentCaptor.forClass(Order.class);
+        verify(orderRepository, atLeastOnce()).save(orderCaptor.capture());
+        Order savedOrder = orderCaptor.getAllValues().get(0);
+        assertEquals("FIXO5000", savedOrder.getCouponCode());
+        assertEquals(5000, savedOrder.getDiscountCents());
+        assertEquals(0, savedOrder.getShippingFeeCents());
+        assertEquals(25000, savedOrder.getTotalAmountCents());
+        verify(shippingService).applyFreeShippingIfEligible(700, 25000);
+    }
+
+    @Test
+    @DisplayName("Deve rejeitar cupom inválido sem baixar estoque nem salvar pedido")
+    void shouldRejectInvalidCouponWithoutSideEffects() {
+        UUID addressId = UUID.randomUUID();
+        UUID sizeId = UUID.randomUUID();
+
+        User user = userWithId(UUID.randomUUID());
+        Address address = addressOwnedBy(user);
+
+        Product product = Product.builder().name("Brincos").priceCents(10000).build();
+        ProductSize productSize = ProductSize.builder()
+                .id(sizeId).product(product).sizeName("Único").stockQuantity(5).build();
+
+        CheckoutRequestDTO requestDto = new CheckoutRequestDTO(
+                addressId,
+                List.of(new CheckoutItemDTO(sizeId, 1)),
+                "INVALIDO"
+        );
+
+        when(userRepository.findByEmail(USER_EMAIL)).thenReturn(Optional.of(user));
+        when(addressRepository.findById(addressId)).thenReturn(Optional.of(address));
+        when(shippingService.calculateRequiredFeeCents(address.getZipCode())).thenReturn(700);
+        when(productSizeRepository.findByIdForUpdate(sizeId)).thenReturn(Optional.of(productSize));
+        when(couponService.consumeCoupon("INVALIDO", 10000, user))
+                .thenThrow(new IllegalStateException(CouponService.INVALID_COUPON_MESSAGE));
+
+        IllegalStateException exception = assertThrows(IllegalStateException.class,
+                () -> checkoutService.processCheckout(USER_EMAIL, requestDto));
+
+        assertEquals(CouponService.INVALID_COUPON_MESSAGE, exception.getMessage());
+        verify(productSizeRepository, never()).saveAll(any());
+        verify(orderRepository, never()).save(any(Order.class));
+        verify(orderItemRepository, never()).saveAll(any());
+        verify(paymentService, never()).createPaymentPreference(any(), any());
+    }
+
+    @Test
+    @DisplayName("Deve lançar IllegalStateException quando o total do pedido após desconto for zero")
+    void shouldRejectCheckoutWhenTotalAfterDiscountIsZero() {
+        UUID addressId = UUID.randomUUID();
+        UUID sizeId = UUID.randomUUID();
+
+        User user = userWithId(UUID.randomUUID());
+        Address address = addressOwnedBy(user);
+
+        Product product = Product.builder().name("Pulseira").priceCents(10000).build();
+        ProductSize productSize = ProductSize.builder()
+                .id(sizeId).product(product).sizeName("Único").stockQuantity(5).build();
+
+        CheckoutRequestDTO requestDto = new CheckoutRequestDTO(
+                addressId,
+                List.of(new CheckoutItemDTO(sizeId, 1)),
+                "TUDOGRATIS"
+        );
+
+        when(userRepository.findByEmail(USER_EMAIL)).thenReturn(Optional.of(user));
+        when(addressRepository.findById(addressId)).thenReturn(Optional.of(address));
+        when(shippingService.calculateRequiredFeeCents(address.getZipCode())).thenReturn(0);
+        when(productSizeRepository.findByIdForUpdate(sizeId)).thenReturn(Optional.of(productSize));
+        when(couponService.consumeCoupon("TUDOGRATIS", 10000, user))
+                .thenReturn(new CouponService.CouponApplication("TUDOGRATIS", 10000));
+        when(shippingService.applyFreeShippingIfEligible(0, 0)).thenReturn(0);
+
+        IllegalStateException exception = assertThrows(IllegalStateException.class,
+                () -> checkoutService.processCheckout(USER_EMAIL, requestDto));
+
+        assertEquals(CheckoutService.TOTAL_MUST_BE_POSITIVE_MESSAGE, exception.getMessage());
         verify(productSizeRepository, never()).saveAll(any());
         verify(orderRepository, never()).save(any(Order.class));
         verify(orderItemRepository, never()).saveAll(any());

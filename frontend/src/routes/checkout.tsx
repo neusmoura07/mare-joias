@@ -10,7 +10,12 @@ import {
   createCheckoutSession,
   getCustomerAddresses,
   type AddressDto,
+  type CheckoutRequestPayload,
 } from "@/services/api";
+import {
+  validateCoupon,
+  type CouponValidationResponseDto,
+} from "@/services/couponService";
 import { getShippingConfig, getShippingQuote, type ShippingConfigDto, type ShippingQuoteDto } from "@/services/shippingService";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -57,6 +62,11 @@ function CheckoutPage() {
   const [shippingLoading, setShippingLoading] = useState(false);
   const [shippingError, setShippingError] = useState<string | null>(null);
   const [shippingConfig, setShippingConfig] = useState<ShippingConfigDto>(DEFAULT_SHIPPING_CONFIG);
+
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<CouponValidationResponseDto | null>(null);
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [couponLoading, setCouponLoading] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -157,18 +167,76 @@ function CheckoutPage() {
   const shippingAvailable = shippingQuote?.available === true && shippingQuote.feeCents != null;
   const shippingUnavailable = shippingQuote !== null && !shippingQuote.available;
   const subtotalCents = Math.round(subtotal * 100);
+  const couponDiscountCents = appliedCoupon?.discountCents ?? 0;
+  const subtotalAfterDiscountCents = Math.max(0, subtotalCents - couponDiscountCents);
   const freeShippingEligible =
-    shippingConfig.freeShippingEnabled && subtotalCents > shippingConfig.freeShippingMinCents;
+    shippingConfig.freeShippingEnabled &&
+    subtotalAfterDiscountCents > shippingConfig.freeShippingMinCents;
   const missingForFreeShippingCents = Math.max(
     0,
-    shippingConfig.freeShippingMinCents - subtotalCents
+    shippingConfig.freeShippingMinCents - subtotalAfterDiscountCents
   );
   const shippingFeeCents = shippingAvailable
     ? freeShippingEligible
       ? 0
       : (shippingQuote?.feeCents ?? 0)
     : 0;
-  const checkoutTotal = subtotal + shippingFeeCents / 100;
+  const checkoutTotal = (subtotalAfterDiscountCents + shippingFeeCents) / 100;
+
+  const handleApplyCoupon = async () => {
+    setError(null);
+    setNeedsLogin(false);
+    setCouponError(null);
+
+    const code = couponInput.trim().toUpperCase();
+
+    if (code.length === 0) {
+      setCouponError("Informe o código do cupom.");
+      return;
+    }
+
+    const session = getAuthSession();
+
+    if (!session) {
+      setNeedsLogin(true);
+      setCouponError("Sua sessão expirou ou você não está logado. Faça login para aplicar o cupom.");
+      return;
+    }
+
+    setCouponLoading(true);
+
+    try {
+      const result = await validateCoupon(code, subtotalCents, session.token);
+
+      if (!result.valid) {
+        setAppliedCoupon(null);
+        setCouponError(result.message || "Cupom inválido.");
+        return;
+      }
+
+      setAppliedCoupon(result);
+      setCouponInput(result.code || code);
+    } catch (err: unknown) {
+      if (err instanceof ApiHttpError && err.status === 401) {
+        setNeedsLogin(true);
+      }
+
+      setAppliedCoupon(null);
+      setCouponError(
+        err instanceof Error && err.message.trim().length > 0
+          ? err.message
+          : "Não foi possível validar o cupom."
+      );
+    } finally {
+      setCouponLoading(false);
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponError(null);
+    setCouponInput("");
+  };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -211,16 +279,16 @@ function CheckoutPage() {
       }
 
       // 2. Cria o pedido e gera a preferência no Mercado Pago
-      const { orderId, paymentUrl } = await createCheckoutSession(
-        {
-          addressId,
-          items: items.map((item) => ({
-            sizeId: item.sizeId,
-            quantity: item.quantity,
-          })),
-        },
-        token
-      );
+      const checkoutPayload: CheckoutRequestPayload = {
+        addressId,
+        items: items.map((item) => ({
+          sizeId: item.sizeId,
+          quantity: item.quantity,
+        })),
+        ...(appliedCoupon ? { couponCode: appliedCoupon.code } : {}),
+      };
+
+      const { orderId, paymentUrl } = await createCheckoutSession(checkoutPayload, token);
 
       // Guarda o ID do pedido para referência nas telas de retorno e limpa o carrinho
       localStorage.setItem("mare_last_order_id", orderId);
@@ -413,10 +481,65 @@ function CheckoutPage() {
               ))}
             </div>
             <div className="mt-7 border-t border-primary-foreground/15 pt-5">
-              <div className="flex justify-between text-sm">
+              <div className="flex flex-col gap-2">
+                <label htmlFor="checkout-coupon-code" className="text-sm font-medium">
+                  Cupom de desconto
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    id="checkout-coupon-code"
+                    type="text"
+                    value={couponInput}
+                    onChange={(event) => setCouponInput(event.target.value.toUpperCase())}
+                    placeholder="Digite o código"
+                    disabled={appliedCoupon !== null || couponLoading}
+                    className="min-w-0 flex-1 rounded-md border border-primary-foreground/25 bg-transparent px-3 py-2 text-sm uppercase text-primary-foreground placeholder:text-primary-foreground/40 disabled:opacity-60"
+                  />
+                  {appliedCoupon ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={handleRemoveCoupon}
+                      className="border-primary-foreground/30 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground"
+                    >
+                      Remover
+                    </Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="gold"
+                      size="sm"
+                      onClick={() => void handleApplyCoupon()}
+                      disabled={couponLoading || subtotalCents <= 0}
+                      className="text-black hover:bg-gold/90"
+                    >
+                      {couponLoading ? "Validando..." : "Aplicar cupom"}
+                    </Button>
+                  )}
+                </div>
+                {couponError && (
+                  <p role="alert" className="text-xs font-medium text-red-200">
+                    {couponError}
+                  </p>
+                )}
+                {appliedCoupon && (
+                  <p role="status" className="text-xs font-medium text-gold">
+                    Cupom {appliedCoupon.code} aplicado:{" "}
+                    {appliedCoupon.message || "desconto calculado no servidor."}
+                  </p>
+                )}
+              </div>
+              <div className="mt-5 flex justify-between text-sm">
                 <span>Subtotal</span>
                 <span>{formatCurrency(subtotal)}</span>
               </div>
+              {appliedCoupon && couponDiscountCents > 0 && (
+                <div className="mt-3 flex justify-between text-sm text-gold">
+                  <span>Desconto ({appliedCoupon.code})</span>
+                  <span>-{formatCurrency(couponDiscountCents / 100)}</span>
+                </div>
+              )}
               <div className="mt-3 flex justify-between text-sm">
                 <span>Frete</span>
                 {shippingLoading ? (
@@ -490,7 +613,7 @@ function CheckoutPage() {
           </div>
         </aside>
       </form>
-      <LoadingOverlay show={loading || addressesLoading} />
+      <LoadingOverlay show={loading || addressesLoading || couponLoading} />
     </main>
   );
 }

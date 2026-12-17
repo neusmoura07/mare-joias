@@ -19,6 +19,7 @@ import { Route as MinhaContaRouteImport } from './routes/minha-conta'
 import { Route as PedidoConfirmadoRouteImport } from './routes/pedido-confirmado'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
 import { Route as AdminCategoriasRouteImport } from './routes/admin.categorias'
+import { Route as AdminCuponsRouteImport } from './routes/admin.cupons'
 import { Route as AdminFreteRouteImport } from './routes/admin.frete'
 import { Route as AdminMateriaisRouteImport } from './routes/admin.materiais'
 import { Route as AdminVendasRouteImport } from './routes/admin.vendas'
@@ -79,6 +80,11 @@ const AdminIndexRoute = AdminIndexRouteImport.update({
 const AdminCategoriasRoute = AdminCategoriasRouteImport.update({
   id: '/categorias',
   path: '/categorias',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminCuponsRoute = AdminCuponsRouteImport.update({
+  id: '/cupons',
+  path: '/cupons',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminFreteRoute = AdminFreteRouteImport.update({
@@ -147,6 +153,7 @@ export interface FileRoutesByFullPath {
   '/minha-conta': typeof MinhaContaRoute
   '/pedido-confirmado': typeof PedidoConfirmadoRoute
   '/admin/categorias': typeof AdminCategoriasRoute
+  '/admin/cupons': typeof AdminCuponsRoute
   '/admin/frete': typeof AdminFreteRoute
   '/admin/materiais': typeof AdminMateriaisRoute
   '/admin/vendas': typeof AdminVendasRoute
@@ -169,6 +176,7 @@ export interface FileRoutesByTo {
   '/minha-conta': typeof MinhaContaRoute
   '/pedido-confirmado': typeof PedidoConfirmadoRoute
   '/admin/categorias': typeof AdminCategoriasRoute
+  '/admin/cupons': typeof AdminCuponsRoute
   '/admin/frete': typeof AdminFreteRoute
   '/admin/materiais': typeof AdminMateriaisRoute
   '/admin/vendas': typeof AdminVendasRoute
@@ -193,6 +201,7 @@ export interface FileRoutesById {
   '/minha-conta': typeof MinhaContaRoute
   '/pedido-confirmado': typeof PedidoConfirmadoRoute
   '/admin/categorias': typeof AdminCategoriasRoute
+  '/admin/cupons': typeof AdminCuponsRoute
   '/admin/frete': typeof AdminFreteRoute
   '/admin/materiais': typeof AdminMateriaisRoute
   '/admin/vendas': typeof AdminVendasRoute
@@ -218,6 +227,7 @@ export interface FileRouteTypes {
     | '/minha-conta'
     | '/pedido-confirmado'
     | '/admin/categorias'
+    | '/admin/cupons'
     | '/admin/frete'
     | '/admin/materiais'
     | '/admin/vendas'
@@ -240,6 +250,7 @@ export interface FileRouteTypes {
     | '/minha-conta'
     | '/pedido-confirmado'
     | '/admin/categorias'
+    | '/admin/cupons'
     | '/admin/frete'
     | '/admin/materiais'
     | '/admin/vendas'
@@ -263,6 +274,7 @@ export interface FileRouteTypes {
     | '/minha-conta'
     | '/pedido-confirmado'
     | '/admin/categorias'
+    | '/admin/cupons'
     | '/admin/frete'
     | '/admin/materiais'
     | '/admin/vendas'
@@ -364,6 +376,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminCategoriasRouteImport
       parentRoute: typeof AdminRoute
     }
+    '/admin/cupons': {
+      id: '/admin/cupons'
+      path: '/cupons'
+      fullPath: '/admin/cupons'
+      preLoaderRoute: typeof AdminCuponsRouteImport
+      parentRoute: typeof AdminRoute
+    }
     '/admin/frete': {
       id: '/admin/frete'
       path: '/frete'
@@ -446,6 +465,7 @@ declare module '@tanstack/react-router' {
 
 interface AdminRouteChildren {
   AdminCategoriasRoute: typeof AdminCategoriasRoute
+  AdminCuponsRoute: typeof AdminCuponsRoute
   AdminFreteRoute: typeof AdminFreteRoute
   AdminMateriaisRoute: typeof AdminMateriaisRoute
   AdminVendasRoute: typeof AdminVendasRoute
@@ -458,6 +478,7 @@ interface AdminRouteChildren {
 
 const AdminRouteChildren: AdminRouteChildren = {
   AdminCategoriasRoute: AdminCategoriasRoute,
+  AdminCuponsRoute: AdminCuponsRoute,
   AdminFreteRoute: AdminFreteRoute,
   AdminMateriaisRoute: AdminMateriaisRoute,
   AdminVendasRoute: AdminVendasRoute,

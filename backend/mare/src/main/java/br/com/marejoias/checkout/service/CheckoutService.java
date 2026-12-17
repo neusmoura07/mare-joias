@@ -10,6 +10,7 @@ import br.com.marejoias.checkout.domain.entity.OrderItem;
 import br.com.marejoias.checkout.domain.entity.OrderStatus;
 import br.com.marejoias.checkout.repository.OrderItemRepository;
 import br.com.marejoias.checkout.repository.OrderRepository;
+import br.com.marejoias.coupon.service.CouponService;
 import br.com.marejoias.customer.domain.entity.Address;
 import br.com.marejoias.customer.repository.AddressRepository;
 import br.com.marejoias.identity.domain.entity.User;
@@ -33,6 +34,9 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class CheckoutService {
 
+    public static final String TOTAL_MUST_BE_POSITIVE_MESSAGE =
+            "O valor total do pedido deve ser maior que zero.";
+
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
     private final ProductSizeRepository productSizeRepository;
@@ -44,6 +48,8 @@ public class CheckoutService {
 
     // O frete é sempre calculado no servidor a partir do CEP do endereço escolhido
     private final ShippingService shippingService;
+
+    private final CouponService couponService;
 
     @Transactional
     public CheckoutResponseDTO processCheckout(String userEmail, CheckoutRequestDTO request) {
@@ -102,16 +108,36 @@ public class CheckoutService {
             totalGeralCents += (orderItem.getUnitPriceCentsSnapshot() * orderItem.getQuantity());
         }
 
-        productSizeRepository.saveAll(lockedSizes.values());
+        String appliedCouponCode = null;
+        int discountCents = 0;
 
-        int shippingFeeCents = shippingService.applyFreeShippingIfEligible(baseShippingFeeCents, totalGeralCents);
+        // O desconto é sempre recalculado no servidor a partir do cupom persistido,
+        // nunca aceito do frontend. O lock pessimista evita corrida em max_uses.
+        if (request.couponCode() != null && !request.couponCode().isBlank()) {
+            CouponService.CouponApplication application =
+                    couponService.consumeCoupon(request.couponCode(), totalGeralCents, user);
+            appliedCouponCode = application.code();
+            discountCents = application.discountCents();
+        }
+
+        int subtotalAposDesconto = Math.max(0, totalGeralCents - discountCents);
+        int shippingFeeCents = shippingService.applyFreeShippingIfEligible(baseShippingFeeCents, subtotalAposDesconto);
+        int totalAmountCents = subtotalAposDesconto + shippingFeeCents;
+
+        if (totalAmountCents <= 0) {
+            throw new IllegalStateException(TOTAL_MUST_BE_POSITIVE_MESSAGE);
+        }
+
+        productSizeRepository.saveAll(lockedSizes.values());
 
         Order order = Order.builder()
                 .user(user)
                 .status(OrderStatus.PENDING)
-                .totalAmountCents(totalGeralCents + shippingFeeCents)
+                .totalAmountCents(totalAmountCents)
                 .shippingFeeCents(shippingFeeCents)
                 .shippingAddress(address.getStreet())
+                .couponCode(appliedCouponCode)
+                .discountCents(discountCents)
                 .build();
 
         Order savedOrder = orderRepository.save(order);

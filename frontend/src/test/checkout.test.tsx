@@ -118,6 +118,7 @@ type ApiScenario = {
   onCreateAddress?: () => Response | Promise<Response>;
   onCheckout?: () => Response | Promise<Response>;
   onQuote?: () => Response | Promise<Response>;
+  onValidateCoupon?: (code: string, subtotalCents: string) => Response | Promise<Response>;
 };
 
 const quoteFor = (zipCode: string): ShippingQuoteDto => ({
@@ -135,6 +136,7 @@ const mockApi = ({
   onCreateAddress,
   onCheckout,
   onQuote,
+  onValidateCoupon,
 }: ApiScenario = {}): void => {
   fetchMock.mockImplementation((input: unknown, init?: RequestInit) => {
     const url = String(input);
@@ -159,6 +161,19 @@ const mockApi = ({
 
       const zipCode = new URL(url).searchParams.get("zipCode") ?? "";
       return Promise.resolve(jsonResponse(quoteFor(zipCode)));
+    }
+
+    if (url.includes("/coupons/validate") && method === "GET") {
+      if (onValidateCoupon) {
+        const params = new URL(url).searchParams;
+        return Promise.resolve(
+          onValidateCoupon(params.get("code") ?? "", params.get("subtotalCents") ?? "")
+        );
+      }
+
+      return Promise.resolve(
+        jsonResponse({ message: "Cupom inválido ou não encontrado." }, 422)
+      );
     }
 
     if (url.endsWith("/checkout") && method === "POST") {
@@ -372,5 +387,131 @@ describe("CheckoutPage — endereços de entrega", () => {
     );
     expect(screen.getByRole("button", { name: /Ir para o pagamento/ })).toBeDisabled();
     expect(postCallsTo("/checkout")).toHaveLength(0);
+  });
+});
+
+describe("CheckoutPage — cupom de desconto", () => {
+  it("valida cupom percentual no servidor, aplica o desconto no total e envia o couponCode", async () => {
+    storeValidSession();
+    const token = window.localStorage.getItem(TOKEN_STORAGE_KEY);
+    mockApi({
+      addresses: [address("addr-1", "57000-000", "Rua das Conchas, 10")],
+      onValidateCoupon: (code, subtotalCents) => {
+        expect(code).toBe("BEMVINDO10");
+        expect(subtotalCents).toBe("10000");
+
+        return jsonResponse({
+          valid: true,
+          code: "BEMVINDO10",
+          discountCents: 1000,
+          finalTotalCents: 9000,
+          message: "Cupom aplicado com sucesso.",
+        });
+      },
+    });
+
+    const user = userEvent.setup();
+    render(createElement(CheckoutPage));
+
+    expect(await screen.findByText("Entrega em Maceió - AL")).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Cupom de desconto"), "bemvindo10");
+    await user.click(screen.getByRole("button", { name: "Aplicar cupom" }));
+
+    expect(await screen.findByText("Cupom BEMVINDO10 aplicado: Cupom aplicado com sucesso."))
+      .toBeInTheDocument();
+    expect(screen.getByText("Desconto (BEMVINDO10)")).toBeInTheDocument();
+    expect(screen.getByText("-R$ 10,00")).toBeInTheDocument();
+    // 100,00 - 10,00 + 7,00 de frete = 97,00
+    expect(screen.getByText("R$ 97,00")).toBeInTheDocument();
+
+    const validateCall = fetchMock.mock.calls.find(([url]) =>
+      String(url).includes("/coupons/validate")
+    ) as [string, RequestInit] | undefined;
+
+    if (!validateCall) throw new Error("GET de validação de cupom não realizado");
+
+    const validateUrl = new URL(String(validateCall[0]));
+    expect(validateUrl.searchParams.get("code")).toBe("BEMVINDO10");
+    expect(validateUrl.searchParams.get("subtotalCents")).toBe("10000");
+    expect((validateCall[1].headers as Record<string, string>)["Authorization"]).toBe(
+      `Bearer ${token}`
+    );
+
+    await user.click(screen.getByRole("button", { name: /Ir para o pagamento/ }));
+    expect(await screen.findByText(CHECKOUT_FAILURE)).toBeInTheDocument();
+
+    const [checkoutCall] = postCallsTo("/checkout");
+
+    if (!checkoutCall) throw new Error("POST de checkout não realizado");
+
+    expect(bodyOf(checkoutCall)).toEqual({
+      addressId: "addr-1",
+      items: [{ sizeId: "size-1", quantity: 1 }],
+      couponCode: "BEMVINDO10",
+    });
+  });
+
+  it("exibe erro e não envia couponCode quando o cupom é rejeitado", async () => {
+    storeValidSession();
+    mockApi({
+      addresses: [address("addr-1", "57000-000", "Rua das Conchas, 10")],
+      onValidateCoupon: () => jsonResponse({ message: "Este cupom está expirado." }, 422),
+    });
+
+    const user = userEvent.setup();
+    render(createElement(CheckoutPage));
+
+    expect(await screen.findByText("Entrega em Maceió - AL")).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Cupom de desconto"), "EXPIRADO");
+    await user.click(screen.getByRole("button", { name: "Aplicar cupom" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Este cupom está expirado.");
+    expect(screen.getByText("R$ 107,00")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: /Ir para o pagamento/ }));
+    expect(await screen.findByText(CHECKOUT_FAILURE)).toBeInTheDocument();
+
+    const [checkoutCall] = postCallsTo("/checkout");
+
+    if (!checkoutCall) throw new Error("POST de checkout não realizado");
+
+    expect(bodyOf(checkoutCall)).toEqual({
+      addressId: "addr-1",
+      items: [{ sizeId: "size-1", quantity: 1 }],
+    });
+  });
+
+  it("permite remover o cupom aplicado e restaura os valores originais", async () => {
+    storeValidSession();
+    mockApi({
+      addresses: [address("addr-1", "57000-000", "Rua das Conchas, 10")],
+      onValidateCoupon: () =>
+        jsonResponse({
+          valid: true,
+          code: "FIXO20",
+          discountCents: 2000,
+          finalTotalCents: 8000,
+          message: "Cupom aplicado com sucesso.",
+        }),
+    });
+
+    const user = userEvent.setup();
+    render(createElement(CheckoutPage));
+
+    expect(await screen.findByText("Entrega em Maceió - AL")).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText("Cupom de desconto"), "fixo20");
+    await user.click(screen.getByRole("button", { name: "Aplicar cupom" }));
+
+    expect(await screen.findByText("Desconto (FIXO20)")).toBeInTheDocument();
+    expect(screen.getByText("R$ 87,00")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Remover" }));
+
+    expect(screen.queryByText("Desconto (FIXO20)")).not.toBeInTheDocument();
+    expect(screen.getByText("R$ 107,00")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Aplicar cupom" })).toBeInTheDocument();
   });
 });

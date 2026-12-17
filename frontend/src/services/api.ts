@@ -20,7 +20,10 @@ export interface CheckoutRequestPayload {
     sizeId: string;
     quantity: number;
   }[];
+  couponCode?: string | null;
 }
+
+export type CheckoutRequestDto = CheckoutRequestPayload;
 
 export interface CheckoutResponseData {
   orderId: string;
@@ -59,6 +62,8 @@ export interface OrderDto {
   status: string;
   totalAmountCents: number;
   shippingFeeCents: number;
+  discountCents?: number;
+  couponCode?: string | null;
   shippingAddress: string;
   createdAt: string;
   items: OrderItemDto[];
