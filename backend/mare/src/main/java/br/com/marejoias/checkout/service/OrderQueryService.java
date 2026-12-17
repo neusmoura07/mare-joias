@@ -6,10 +6,12 @@ import br.com.marejoias.checkout.controller.dto.OrderItemHistoryDTO;
 import br.com.marejoias.checkout.controller.dto.OrderStatusUpdateDTO;
 import br.com.marejoias.checkout.domain.entity.Order;
 import br.com.marejoias.checkout.domain.entity.OrderItem;
+import br.com.marejoias.checkout.domain.entity.OrderStatus;
 import br.com.marejoias.checkout.repository.OrderItemRepository;
 import br.com.marejoias.checkout.repository.OrderRepository;
 import br.com.marejoias.identity.domain.entity.User;
 import br.com.marejoias.identity.repository.UserRepository;
+import br.com.marejoias.notification.service.OrderNotificationService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -23,6 +25,7 @@ public class OrderQueryService {
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
     private final UserRepository userRepository;
+    private final OrderNotificationService orderNotificationService;
 
     /**
      * Histórico de pedidos do cliente logado, do mais recente para o mais antigo,
@@ -41,8 +44,13 @@ public class OrderQueryService {
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new RuntimeException("Pedido não encontrado"));
 
+        OrderStatus previousStatus = order.getStatus();
         order.setStatus(dto.status());
         orderRepository.save(order);
+
+        if (!OrderStatus.SHIPPED.equals(previousStatus) && OrderStatus.SHIPPED.equals(dto.status())) {
+            orderNotificationService.notifyOrderShipped(order);
+        }
     }
 
     private OrderHistoryDTO toHistoryDTO(Order order) {

@@ -41,6 +41,12 @@ api:
     trusted-proxies: ${RATE_LIMIT_TRUSTED_PROXIES:}
   upload:
     max-image-size-bytes: ${MAX_IMAGE_SIZE_BYTES:5242880}
+  email:
+    from: ${EMAIL_FROM:}
+    from-name: ${EMAIL_FROM_NAME:Maré Joias}
+    admin-notification-email: ${ADMIN_NOTIFICATION_EMAIL:}
+    brevo:
+      api-key: ${BREVO_API_KEY:}
 
 cloudinary:
   url: ${CLOUDINARY_URL}

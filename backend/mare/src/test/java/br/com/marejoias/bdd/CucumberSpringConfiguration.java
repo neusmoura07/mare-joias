@@ -1,6 +1,7 @@
 package br.com.marejoias.bdd;
 
 import br.com.marejoias.catalog.service.ImageStorageService;
+import br.com.marejoias.notification.service.EmailSender;
 import br.com.marejoias.payment.service.MercadoPagoPaymentService;
 import br.com.marejoias.shipping.service.ZipCodeLookupService;
 import io.cucumber.spring.CucumberContextConfiguration;
@@ -24,4 +25,7 @@ public class CucumberSpringConfiguration {
 
     @MockBean
     private ZipCodeLookupService zipCodeLookupService;
+
+    @MockBean
+    private EmailSender emailSender;
 }

@@ -9,6 +9,7 @@ import br.com.marejoias.checkout.domain.entity.OrderStatus;
 import br.com.marejoias.checkout.repository.OrderItemRepository;
 import br.com.marejoias.checkout.repository.OrderRepository;
 import br.com.marejoias.identity.domain.entity.User;
+import br.com.marejoias.notification.service.OrderNotificationService;
 import br.com.marejoias.payment.controller.dto.MercadoPagoPaymentDetails;
 import br.com.marejoias.payment.controller.dto.OrderPaymentSyncDTO;
 import jakarta.persistence.EntityNotFoundException;
@@ -57,6 +58,9 @@ public class PaymentServiceTest {
 
     @Mock
     private MercadoPagoPaymentService mercadoPagoPaymentService;
+
+    @Mock
+    private OrderNotificationService orderNotificationService;
 
     @InjectMocks
     private PaymentService paymentService;
