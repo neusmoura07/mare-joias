@@ -10,6 +10,8 @@ import com.mercadopago.client.preference.PreferenceItemRequest;
 import com.mercadopago.client.preference.PreferenceRequest;
 import com.mercadopago.exceptions.MPApiException;
 import com.mercadopago.exceptions.MPException;
+import com.mercadopago.net.MPResultsResourcesPage;
+import com.mercadopago.net.MPSearchRequest;
 import com.mercadopago.resources.payment.Payment;
 import com.mercadopago.resources.preference.Preference;
 import org.slf4j.Logger;
@@ -20,6 +22,8 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -45,6 +49,9 @@ public class MercadoPagoPaymentService {
 
     @Value("${mercadopago.simulated:false}")
     private boolean simulated;
+
+    @Value("${mercadopago.notification-url:}")
+    private String notificationUrl;
 
     public String createPaymentPreference(Order order, List<OrderItem> items) {
         if (isDevSimulationEnabled()) {
@@ -87,12 +94,17 @@ public class MercadoPagoPaymentService {
                 .failure(failureUrl)
                 .build();
 
-        PreferenceRequest preferenceRequest = PreferenceRequest.builder()
+        PreferenceRequest.PreferenceRequestBuilder preferenceBuilder = PreferenceRequest.builder()
                 .items(preferenceItems)
                 .backUrls(backUrls)
                 .autoReturn("approved")
-                .externalReference(order.getId().toString())
-                .build();
+                .externalReference(order.getId().toString());
+
+        if (notificationUrl != null && !notificationUrl.isBlank()) {
+            preferenceBuilder.notificationUrl(notificationUrl.trim());
+        }
+
+        PreferenceRequest preferenceRequest = preferenceBuilder.build();
 
         try {
             Preference preference = createPreference(preferenceRequest);
@@ -155,6 +167,52 @@ public class MercadoPagoPaymentService {
         }
     }
 
+    public Optional<MercadoPagoPaymentDetails> findLatestPaymentByExternalReference(UUID orderId) {
+        if (isDevSimulationEnabled()) {
+            return Optional.empty();
+        }
+
+        try {
+            List<Payment> payments = searchPaymentsByExternalReference(orderId.toString());
+            if (payments == null || payments.isEmpty()) {
+                return Optional.empty();
+            }
+
+            List<Payment> matchingPayments = payments.stream()
+                    .filter(payment -> payment != null
+                            && payment.getId() != null
+                            && orderId.toString().equals(payment.getExternalReference()))
+                    .toList();
+
+            if (matchingPayments.isEmpty()) {
+                return Optional.empty();
+            }
+
+            Payment selected = matchingPayments.stream()
+                    .filter(payment -> "approved".equalsIgnoreCase(payment.getStatus()))
+                    .findFirst()
+                    .orElse(matchingPayments.get(0));
+
+            return Optional.of(new MercadoPagoPaymentDetails(
+                    String.valueOf(selected.getId()),
+                    orderId,
+                    selected.getStatus(),
+                    selected.getTransactionAmount(),
+                    selected.getCurrencyId()
+            ));
+
+        } catch (MPApiException e) {
+            log.error("Falha ao buscar pagamentos por referência externa no Mercado Pago. orderId={} statusCode={} message={}",
+                    orderId, e.getStatusCode(), e.getMessage());
+            throw new RuntimeException("Erro ao consultar o pagamento no Mercado Pago", e);
+
+        } catch (MPException e) {
+            log.error("Erro de comunicação ao buscar pagamentos por referência externa no Mercado Pago. orderId={}",
+                    orderId, e);
+            throw new RuntimeException("Erro ao consultar o pagamento no Mercado Pago", e);
+        }
+    }
+
     /**
      * Ponto de extensão para testes: criação da preferência no SDK.
      */
@@ -167,5 +225,24 @@ public class MercadoPagoPaymentService {
      */
     protected Payment fetchPayment(Long paymentId) throws MPException, MPApiException {
         return new PaymentClient().get(paymentId);
+    }
+
+    /**
+     * Ponto de extensão para testes: busca de pagamentos por referência externa no SDK.
+     */
+    protected List<Payment> searchPaymentsByExternalReference(String externalReference)
+            throws MPException, MPApiException {
+        MPSearchRequest searchRequest = MPSearchRequest.builder()
+                .limit(10)
+                .offset(0)
+                .filters(Map.of(
+                        "external_reference", externalReference,
+                        "sort", "date_created",
+                        "criteria", "desc"
+                ))
+                .build();
+
+        MPResultsResourcesPage<Payment> page = new PaymentClient().search(searchRequest);
+        return page != null && page.getResults() != null ? page.getResults() : List.of();
     }
 }

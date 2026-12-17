@@ -310,6 +310,48 @@ class MercadoPagoPaymentServiceTest {
     }
 
     @Test
+    @DisplayName("Deve incluir notificationUrl na preferência apenas quando configurada")
+    void shouldSetNotificationUrlOnlyWhenConfigured() {
+        Order order = order();
+        Preference preference = mock(Preference.class);
+        when(preference.getId()).thenReturn("pref-123");
+        when(preference.getInitPoint()).thenReturn(PREFERENCE_URL);
+        service.preference = preference;
+
+        ReflectionTestUtils.setField(service, "notificationUrl", "");
+        service.createPaymentPreference(order, items());
+        assertNull(service.lastPreferenceRequest.getNotificationUrl());
+
+        ReflectionTestUtils.setField(service, "notificationUrl", "  https://api.mare.com/api/v1/payments/webhook?source_news=webhooks  ");
+        service.createPaymentPreference(order, items());
+        assertEquals("https://api.mare.com/api/v1/payments/webhook?source_news=webhooks",
+                service.lastPreferenceRequest.getNotificationUrl());
+    }
+
+    @Test
+    @DisplayName("Deve priorizar pagamento aprovado ao buscar por referência externa")
+    void shouldPrioritizeApprovedPaymentWhenSearchingByExternalReference() {
+        Payment rejected = mock(Payment.class);
+        when(rejected.getId()).thenReturn(111L);
+        when(rejected.getExternalReference()).thenReturn(ORDER_ID.toString());
+        when(rejected.getStatus()).thenReturn("rejected");
+
+        Payment approved = mock(Payment.class);
+        when(approved.getId()).thenReturn(PAYMENT_ID);
+        when(approved.getExternalReference()).thenReturn(ORDER_ID.toString());
+        when(approved.getStatus()).thenReturn("approved");
+        when(approved.getTransactionAmount()).thenReturn(new BigDecimal("107.00"));
+        when(approved.getCurrencyId()).thenReturn("BRL");
+
+        service.searchResults = List.of(rejected, approved);
+
+        var details = service.findLatestPaymentByExternalReference(ORDER_ID).orElseThrow();
+        assertEquals(String.valueOf(PAYMENT_ID), details.paymentId());
+        assertEquals("approved", details.status());
+        assertEquals(new BigDecimal("107.00"), details.transactionAmount());
+    }
+
+    @Test
     @DisplayName("Deve rejeitar referência externa que não é UUID")
     void shouldRejectMalformedExternalReference() {
         Payment payment = mock(Payment.class);
@@ -326,6 +368,7 @@ class MercadoPagoPaymentServiceTest {
 
         private Preference preference;
         private Payment payment;
+        private List<Payment> searchResults = List.of();
         private MPApiException preferenceApiException;
         private MPApiException paymentApiException;
         private MPException genericException;
@@ -354,6 +397,18 @@ class MercadoPagoPaymentServiceTest {
                 throw genericException;
             }
             return payment;
+        }
+
+        @Override
+        protected List<Payment> searchPaymentsByExternalReference(String externalReference)
+                throws MPException, MPApiException {
+            if (paymentApiException != null) {
+                throw paymentApiException;
+            }
+            if (genericException != null) {
+                throw genericException;
+            }
+            return searchResults;
         }
     }
 }

@@ -78,6 +78,7 @@ type ApiScenario = {
   addresses?: AddressDto[];
   onCreateAddress?: () => Response | Promise<Response>;
   onDeleteAddress?: (addressId: string) => Response | Promise<Response>;
+  onSyncOrder?: (orderId: string) => Response | Promise<Response>;
 };
 
 const mockApi = ({
@@ -85,6 +86,7 @@ const mockApi = ({
   addresses = [],
   onCreateAddress,
   onDeleteAddress,
+  onSyncOrder,
 }: ApiScenario = {}): void => {
   fetchMock.mockImplementation((input: unknown, init?: RequestInit) => {
     const url = String(input);
@@ -92,6 +94,16 @@ const mockApi = ({
 
     if (url.endsWith("/orders/my-orders") && method === "GET") {
       return Promise.resolve(jsonResponse(orders));
+    }
+
+    if (url.includes("/payments/orders/") && url.endsWith("/sync") && method === "POST") {
+      const orderId = url.split("/payments/orders/")[1]?.replace(/\/sync$/, "") ?? "";
+
+      return Promise.resolve(
+        onSyncOrder
+          ? onSyncOrder(orderId)
+          : jsonResponse({ orderId, status: "PENDING", paymentGatewayId: null })
+      );
     }
 
     if (url.includes("/customers/me/addresses/") && method === "DELETE") {
@@ -119,6 +131,7 @@ const mockApi = ({
 beforeEach(() => {
   navigateMock.mockReset();
   fetchMock.mockReset();
+  window.localStorage.clear();
   vi.stubGlobal("fetch", fetchMock);
 });
 
@@ -244,5 +257,57 @@ describe("MinhaContaPage — meus endereços", () => {
       "Você já atingiu o limite de 3 endereços."
     );
     expect(screen.queryByText("Rua das Conchas")).not.toBeInTheDocument();
+  });
+});
+
+describe("MinhaContaPage — pagamentos", () => {
+  const pendingOrder: OrderDto = {
+    id: "order-pending-1",
+    status: "PENDING",
+    totalAmountCents: 15000,
+    shippingFeeCents: 2000,
+    shippingAddress: "Rua das Conchas, 10",
+    createdAt: "2026-12-17T10:00:00.000Z",
+    items: [
+      {
+        id: "item-1",
+        productNameSnapshot: "Anel Maré",
+        unitPriceCentsSnapshot: 13000,
+        size: "16",
+        quantity: 1,
+      },
+    ],
+  };
+
+  it("exibe Verificar pagamento em pedido pendente e atualiza para pago", async () => {
+    storeValidSession();
+    mockApi({
+      orders: [pendingOrder],
+      onSyncOrder: (orderId) =>
+        jsonResponse({ orderId, status: "PAID", paymentGatewayId: "pay-123" }),
+    });
+
+    const user = userEvent.setup();
+    render(createElement(MinhaContaPage));
+
+    expect(await screen.findByText("Pendente")).toBeInTheDocument();
+
+    const verifyButton = screen.getByRole("button", { name: "Verificar pagamento" });
+    await user.click(verifyButton);
+
+    expect(await screen.findByText("Pago")).toBeInTheDocument();
+    expect(screen.queryByText("Pendente")).not.toBeInTheDocument();
+
+    const syncCall = fetchMock.mock.calls.find(
+      ([input, config]) =>
+        String(input).endsWith("/payments/orders/order-pending-1/sync") &&
+        config?.method === "POST"
+    );
+
+    if (!syncCall) throw new Error("POST de sincronização não realizado");
+
+    expect(syncCall[1]?.headers).toMatchObject({
+      Authorization: expect.stringContaining("Bearer "),
+    });
   });
 });

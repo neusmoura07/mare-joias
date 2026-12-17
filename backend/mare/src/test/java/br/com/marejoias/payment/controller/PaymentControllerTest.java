@@ -2,6 +2,7 @@ package br.com.marejoias.payment.controller;
 
 import br.com.marejoias.identity.repository.UserRepository;
 import br.com.marejoias.identity.service.TokenService;
+import br.com.marejoias.payment.controller.dto.OrderPaymentSyncDTO;
 import br.com.marejoias.payment.service.PaymentService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -10,6 +11,8 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+
+import java.util.UUID;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -104,5 +107,44 @@ public class PaymentControllerTest {
         mockMvc.perform(webhookRequest())
                 .andExpect(status().isUnprocessableEntity())
                 .andExpect(jsonPath("$.message").value("Este pedido já foi pago anteriormente"));
+    }
+
+    @Test
+    void shouldAcceptStringEventIdInWebhookPayload() throws Exception {
+        doNothing().when(paymentService).processWebhook(any(), any(), any(), any());
+
+        String payloadWithStringId = """
+                {
+                  "id": "evt-abc-123",
+                  "type": "payment",
+                  "action": "payment.updated",
+                  "data": { "id": "12345" }
+                }
+                """;
+
+        mockMvc.perform(post("/api/v1/payments/webhook")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("x-signature", SIGNATURE)
+                        .header("x-request-id", REQUEST_ID)
+                        .content(payloadWithStringId))
+                .andExpect(status().isOk());
+
+        verify(paymentService, times(1))
+                .processWebhook(eq(SIGNATURE), eq(REQUEST_ID), eq(DATA_ID), eq("payment"));
+    }
+
+    @Test
+    void shouldSyncOrderPaymentAndReturnDto() throws Exception {
+        UUID orderId = UUID.randomUUID();
+        when(paymentService.syncOrderPayment(eq(orderId), eq("12345"), any()))
+                .thenReturn(new OrderPaymentSyncDTO(orderId, "PAID", "12345"));
+
+        mockMvc.perform(post("/api/v1/payments/orders/{orderId}/sync", orderId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"paymentId\":\"12345\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.orderId").value(orderId.toString()))
+                .andExpect(jsonPath("$.status").value("PAID"))
+                .andExpect(jsonPath("$.paymentGatewayId").value("12345"));
     }
 }

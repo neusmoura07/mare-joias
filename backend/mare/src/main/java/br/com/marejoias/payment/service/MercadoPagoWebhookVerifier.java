@@ -15,7 +15,7 @@ public class MercadoPagoWebhookVerifier {
     private final String webhookSecret;
 
     public MercadoPagoWebhookVerifier(@Value("${mercadopago.webhook-secret}") String webhookSecret) {
-        this.webhookSecret = webhookSecret;
+        this.webhookSecret = webhookSecret != null ? webhookSecret.trim() : null;
     }
 
     /**
@@ -56,8 +56,8 @@ public class MercadoPagoWebhookVerifier {
             throw new SecurityException("Assinatura do webhook inválida");
         }
 
-        String manifest = "id:" + dataId.toLowerCase(Locale.ROOT)
-                + ";request-id:" + xRequestId
+        String manifest = "id:" + dataId.trim().toLowerCase(Locale.ROOT)
+                + ";request-id:" + xRequestId.trim()
                 + ";ts:" + ts
                 + ";";
 

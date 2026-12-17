@@ -44,6 +44,15 @@ class MercadoPagoWebhookVerifierTest {
     }
 
     @Test
+    void shouldTrimWhitespaceAroundWebhookSecret() throws Exception {
+        MercadoPagoWebhookVerifier verifierWithWhitespace =
+                new MercadoPagoWebhookVerifier("  " + SECRET + " \n");
+        String signature = "ts=" + TS + ",v1=" + calculateSignature("123", REQUEST_ID, TS);
+
+        assertDoesNotThrow(() -> verifierWithWhitespace.verify(signature, " " + REQUEST_ID + " ", " 123 "));
+    }
+
+    @Test
     void shouldRejectMissingSignature() {
         assertThrows(SecurityException.class, () -> verifier.verify(null, REQUEST_ID, "123"));
         assertThrows(SecurityException.class, () -> verifier.verify("", REQUEST_ID, "123"));
