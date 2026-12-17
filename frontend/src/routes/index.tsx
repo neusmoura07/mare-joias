@@ -147,7 +147,7 @@ function Index() {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <Button asChild variant="gold" size="lg">
-              <a href="https://wa.me/5582999999999" target="_blank" rel="noopener noreferrer">
+              <a href="https://wa.me/558296184553" target="_blank" rel="noopener noreferrer">
                 <WhatsAppIcon />
                 Falar no WhatsApp
               </a>
@@ -158,7 +158,7 @@ function Index() {
               size="lg"
               className="border-primary-foreground/30 bg-transparent text-primary-foreground hover:bg-primary-foreground/10 hover:text-primary-foreground"
             >
-              <a href="https://instagram.com" target="_blank" rel="noopener noreferrer">
+              <a href="https://instagram.com/use.mareal_" target="_blank" rel="noopener noreferrer">
                 <Instagram />
                 Instagram
               </a>
