@@ -69,3 +69,31 @@ Funcionalidade: Processamento de Webhook de Pagamento
     Quando o gateway enviar um webhook de pagamento com assinatura inválida
     Então a API de pagamentos deve retornar o status HTTP 401
     E o status do pedido na base de dados deve ser atualizado para "PENDING"
+
+  Cenário: Atualizar pedido com frete incluído para pago com sucesso
+    Dado que existe um pedido com o status "PENDING" no valor total de 10700 centavos incluindo frete de 700 centavos
+    Quando o gateway enviar um webhook de pagamento com o status "approved" e valor "107.00" para este pedido
+    Então a API de pagamentos deve retornar o status HTTP 200
+    E o status do pedido na base de dados deve ser atualizado para "PAID"
+    E o pagamento do pedido deve ter sido registado na base de dados
+
+  Cenário: Aceitar reentrega idempotente do mesmo pagamento já confirmado
+    Dado que existe um pedido com o status "PENDING"
+    Quando o gateway enviar um webhook de pagamento com o status "approved" para este pedido
+    Então a API de pagamentos deve retornar o status HTTP 200
+    E o status do pedido na base de dados deve ser atualizado para "PAID"
+    Quando o gateway enviar novamente um webhook de pagamento com o status "approved" para este pedido
+    Então a API de pagamentos deve retornar o status HTTP 200
+    E o status do pedido na base de dados deve ser atualizado para "PAID"
+
+  Cenário: Sincronizar pagamento aprovado via endpoint autenticado pelo dono do pedido
+    Dado que existe um pedido com o status "PENDING" no valor total de 10700 centavos incluindo frete de 700 centavos
+    Quando o dono do pedido sincronizar o pagamento aprovado no valor "107.00"
+    Então a API de pagamentos deve retornar o status HTTP 200
+    E o status do pedido na base de dados deve ser atualizado para "PAID"
+
+  Cenário: Bloquear sincronização de pagamento de pedido pertencente a outro cliente
+    Dado que existe um pedido com o status "PENDING"
+    Quando outro cliente autenticado tentar sincronizar o pagamento deste pedido
+    Então a API de pagamentos deve retornar o status HTTP 403
+    E o status do pedido na base de dados deve ser atualizado para "PENDING"

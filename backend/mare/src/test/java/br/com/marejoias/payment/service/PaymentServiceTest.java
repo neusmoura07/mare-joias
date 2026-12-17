@@ -8,7 +8,10 @@ import br.com.marejoias.checkout.domain.entity.OrderItem;
 import br.com.marejoias.checkout.domain.entity.OrderStatus;
 import br.com.marejoias.checkout.repository.OrderItemRepository;
 import br.com.marejoias.checkout.repository.OrderRepository;
+import br.com.marejoias.identity.domain.entity.User;
 import br.com.marejoias.payment.controller.dto.MercadoPagoPaymentDetails;
+import br.com.marejoias.payment.controller.dto.OrderPaymentSyncDTO;
+import jakarta.persistence.EntityNotFoundException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -16,6 +19,10 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -23,6 +30,7 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
@@ -103,11 +111,28 @@ public class PaymentServiceTest {
     }
 
     @Test
-    void shouldIncludeShippingFeeWhenValidatingTransactionAmount() {
+    void shouldNotDoubleCountShippingFeeWhenTotalAmountAlreadyIncludesFreight() {
         UUID orderId = UUID.randomUUID();
         Order order = order(orderId, OrderStatus.PENDING);
-        order.setTotalAmountCents(9000);
-        order.setShippingFeeCents(1000);
+        // CheckoutService salva totalAmountCents = subtotal (10000) + shippingFeeCents (700)
+        order.setTotalAmountCents(10700);
+        order.setShippingFeeCents(700);
+
+        when(mercadoPagoPaymentService.getPaymentDetails(PAYMENT_ID))
+                .thenReturn(details(orderId, "approved", "107.00", "BRL"));
+        when(orderRepository.findById(orderId)).thenReturn(Optional.of(order));
+
+        paymentService.processWebhook(SIGNATURE, REQUEST_ID, DATA_ID, "payment");
+
+        assertEquals(OrderStatus.PAID, order.getStatus());
+        verify(orderRepository, times(1)).save(order);
+    }
+
+    @Test
+    void shouldTreatRedeliveredWebhookForSamePaymentIdAsIdempotent() {
+        UUID orderId = UUID.randomUUID();
+        Order order = order(orderId, OrderStatus.PAID);
+        order.setPaymentGatewayId(String.valueOf(PAYMENT_ID));
 
         when(mercadoPagoPaymentService.getPaymentDetails(PAYMENT_ID)).thenReturn(details(orderId, "approved"));
         when(orderRepository.findById(orderId)).thenReturn(Optional.of(order));
@@ -115,7 +140,7 @@ public class PaymentServiceTest {
         paymentService.processWebhook(SIGNATURE, REQUEST_ID, DATA_ID, "payment");
 
         assertEquals(OrderStatus.PAID, order.getStatus());
-        verify(orderRepository, times(1)).save(order);
+        verify(orderRepository, never()).save(any(Order.class));
     }
 
     @Test
@@ -361,5 +386,137 @@ public class PaymentServiceTest {
         verifyNoInteractions(mercadoPagoPaymentService);
         verifyNoInteractions(orderRepository);
         verifyNoInteractions(orderItemRepository, productSizeRepository);
+    }
+
+    @Test
+    void shouldSyncPendingOrderAsPaidForOwnerUsingPaymentId() {
+        UUID orderId = UUID.randomUUID();
+        Order order = order(orderId, OrderStatus.PENDING);
+        order.setUser(User.builder().email("cliente@mare.com").build());
+        order.setTotalAmountCents(10700);
+        order.setShippingFeeCents(700);
+
+        Authentication auth = new UsernamePasswordAuthenticationToken(
+                "cliente@mare.com", null, List.of(new SimpleGrantedAuthority("ROLE_CUSTOMER")));
+
+        when(orderRepository.findById(orderId)).thenReturn(Optional.of(order));
+        when(mercadoPagoPaymentService.getPaymentDetails(PAYMENT_ID))
+                .thenReturn(details(orderId, "approved", "107.00", "BRL"));
+
+        OrderPaymentSyncDTO result = paymentService.syncOrderPayment(orderId, String.valueOf(PAYMENT_ID), auth);
+
+        assertEquals(orderId, result.orderId());
+        assertEquals("PAID", result.status());
+        assertEquals(String.valueOf(PAYMENT_ID), result.paymentGatewayId());
+        verify(orderRepository, times(1)).save(order);
+    }
+
+    @Test
+    void shouldSyncPendingOrderByExternalReferenceWhenPaymentIdIsOmitted() {
+        UUID orderId = UUID.randomUUID();
+        Order order = order(orderId, OrderStatus.PENDING);
+        order.setUser(User.builder().email("cliente@mare.com").build());
+
+        Authentication auth = new UsernamePasswordAuthenticationToken(
+                "cliente@mare.com", null, List.of(new SimpleGrantedAuthority("ROLE_CUSTOMER")));
+
+        when(orderRepository.findById(orderId)).thenReturn(Optional.of(order));
+        when(mercadoPagoPaymentService.findLatestPaymentByExternalReference(orderId))
+                .thenReturn(Optional.of(details(orderId, "approved", "100.00", "BRL")));
+
+        OrderPaymentSyncDTO result = paymentService.syncOrderPayment(orderId, null, auth);
+
+        assertEquals("PAID", result.status());
+        assertEquals(String.valueOf(PAYMENT_ID), result.paymentGatewayId());
+        verify(orderRepository, times(1)).save(order);
+    }
+
+    @Test
+    void shouldKeepPendingStatusWhenNoPaymentIsFoundInGateway() {
+        UUID orderId = UUID.randomUUID();
+        Order order = order(orderId, OrderStatus.PENDING);
+        order.setUser(User.builder().email("cliente@mare.com").build());
+
+        Authentication auth = new UsernamePasswordAuthenticationToken(
+                "cliente@mare.com", null, List.of(new SimpleGrantedAuthority("ROLE_CUSTOMER")));
+
+        when(orderRepository.findById(orderId)).thenReturn(Optional.of(order));
+        when(mercadoPagoPaymentService.findLatestPaymentByExternalReference(orderId)).thenReturn(Optional.empty());
+
+        OrderPaymentSyncDTO result = paymentService.syncOrderPayment(orderId, null, auth);
+
+        assertEquals("PENDING", result.status());
+        assertNull(result.paymentGatewayId());
+        verify(orderRepository, never()).save(any(Order.class));
+    }
+
+    @Test
+    void shouldBlockSyncForNonOwnerCustomer() {
+        UUID orderId = UUID.randomUUID();
+        Order order = order(orderId, OrderStatus.PENDING);
+        order.setUser(User.builder().email("dono@mare.com").build());
+
+        Authentication intruder = new UsernamePasswordAuthenticationToken(
+                "intruso@mare.com", null, List.of(new SimpleGrantedAuthority("ROLE_CUSTOMER")));
+
+        when(orderRepository.findById(orderId)).thenReturn(Optional.of(order));
+
+        assertThrows(AccessDeniedException.class,
+                () -> paymentService.syncOrderPayment(orderId, null, intruder));
+
+        verifyNoInteractions(mercadoPagoPaymentService);
+        verify(orderRepository, never()).save(any(Order.class));
+    }
+
+    @Test
+    void shouldBlockSyncWhenPaymentIdBelongsToAnotherOrder() {
+        UUID orderId = UUID.randomUUID();
+        UUID anotherOrderId = UUID.randomUUID();
+        Order order = order(orderId, OrderStatus.PENDING);
+        order.setUser(User.builder().email("cliente@mare.com").build());
+
+        Authentication auth = new UsernamePasswordAuthenticationToken(
+                "cliente@mare.com", null, List.of(new SimpleGrantedAuthority("ROLE_CUSTOMER")));
+
+        when(orderRepository.findById(orderId)).thenReturn(Optional.of(order));
+        when(mercadoPagoPaymentService.getPaymentDetails(PAYMENT_ID))
+                .thenReturn(details(anotherOrderId, "approved", "100.00", "BRL"));
+
+        assertThrows(AccessDeniedException.class,
+                () -> paymentService.syncOrderPayment(orderId, String.valueOf(PAYMENT_ID), auth));
+
+        assertEquals(OrderStatus.PENDING, order.getStatus());
+        verify(orderRepository, never()).save(any(Order.class));
+    }
+
+    @Test
+    void shouldAllowAdminToSyncAnyOrder() {
+        UUID orderId = UUID.randomUUID();
+        Order order = order(orderId, OrderStatus.PAID);
+        order.setUser(User.builder().email("cliente@mare.com").build());
+        order.setPaymentGatewayId("99999");
+
+        Authentication admin = new UsernamePasswordAuthenticationToken(
+                "admin@mare.com", null, List.of(new SimpleGrantedAuthority("ROLE_ADMIN")));
+
+        when(orderRepository.findById(orderId)).thenReturn(Optional.of(order));
+
+        OrderPaymentSyncDTO result = paymentService.syncOrderPayment(orderId, null, admin);
+
+        assertEquals("PAID", result.status());
+        assertEquals("99999", result.paymentGatewayId());
+        verifyNoInteractions(mercadoPagoPaymentService);
+    }
+
+    @Test
+    void shouldThrowEntityNotFoundWhenSyncingUnknownOrder() {
+        UUID orderId = UUID.randomUUID();
+        Authentication auth = new UsernamePasswordAuthenticationToken(
+                "cliente@mare.com", null, List.of(new SimpleGrantedAuthority("ROLE_CUSTOMER")));
+
+        when(orderRepository.findById(orderId)).thenReturn(Optional.empty());
+
+        assertThrows(EntityNotFoundException.class,
+                () -> paymentService.syncOrderPayment(orderId, null, auth));
     }
 }

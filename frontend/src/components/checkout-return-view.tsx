@@ -1,8 +1,10 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Check, CircleX, Clock, Mail, RefreshCw, type LucideIcon } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { getAuthSession } from "@/lib/auth";
+import { syncOrderPayment } from "@/services/api";
 
 export type MercadoPagoReturnSearch = {
   external_reference?: string | undefined;
@@ -77,6 +79,12 @@ const VARIANT_PRESETS: Record<
   },
 };
 
+const PAYMENT_STATUS_LABELS: Record<string, string> = {
+  PAID: "Pagamento confirmado",
+  PENDING: "Aguardando confirmação",
+  CANCELLED: "Pagamento cancelado",
+};
+
 export function CheckoutReturnView({
   variant,
   eyebrow,
@@ -89,6 +97,11 @@ export function CheckoutReturnView({
   secondaryAction,
 }: CheckoutReturnViewProps) {
   const [storedOrderId, setStoredOrderId] = useState<string | null>(null);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [paymentStatus, setPaymentStatus] = useState<string | null>(null);
+  const [syncingPayment, setSyncingPayment] = useState(false);
+  const [syncError, setSyncError] = useState<string | null>(null);
+  const requestSequence = useRef(0);
 
   // Lido apenas após a hidratação para evitar mismatch de SSR com o localStorage.
   useEffect(() => {
@@ -98,12 +111,68 @@ export function CheckoutReturnView({
     } catch {
       setStoredOrderId(null);
     }
+
+    setIsAuthenticated(Boolean(getAuthSession()));
   }, []);
+
+  useEffect(
+    () => () => {
+      requestSequence.current += 1;
+    },
+    []
+  );
 
   const preset = VARIANT_PRESETS[variant];
   const Icon = preset.icon;
   const HintIcon = preset.hintIcon;
   const orderReference = externalReference ?? storedOrderId ?? undefined;
+
+  const performSync = useCallback(async () => {
+    if (!orderReference || variant === "failure") return;
+
+    const session = getAuthSession();
+
+    if (!session) return;
+
+    const sequence = ++requestSequence.current;
+
+    setSyncingPayment(true);
+    setSyncError(null);
+
+    try {
+      const result = await syncOrderPayment(orderReference, session.token, paymentId);
+
+      if (requestSequence.current === sequence) {
+        setPaymentStatus(result.status);
+      }
+    } catch (err: unknown) {
+      if (requestSequence.current === sequence) {
+        setSyncError(
+          err instanceof Error ? err.message : "Não foi possível verificar o pagamento."
+        );
+      }
+    } finally {
+      if (requestSequence.current === sequence) {
+        setSyncingPayment(false);
+      }
+    }
+  }, [orderReference, paymentId, variant]);
+
+  useEffect(() => {
+    if (variant === "failure" || !orderReference) return;
+    if (!getAuthSession()) return;
+
+    void performSync();
+  }, [variant, orderReference, performSync]);
+
+  const normalizedStatus = paymentStatus ? paymentStatus.toUpperCase() : null;
+  const paymentStatusLabel = normalizedStatus
+    ? (PAYMENT_STATUS_LABELS[normalizedStatus] ?? paymentStatus)
+    : null;
+  const canSyncPayment = variant !== "failure" && isAuthenticated && Boolean(orderReference);
+  const showVerifyButton =
+    canSyncPayment &&
+    (normalizedStatus === "PENDING" || (normalizedStatus === null && syncError !== null));
 
   return (
     <main className="flex min-h-[70vh] items-center justify-center bg-ivory px-5 py-20">
@@ -114,6 +183,22 @@ export function CheckoutReturnView({
         <p className="mt-8 text-[11px] font-bold uppercase tracking-[0.25em] text-gold">{eyebrow}</p>
         <h1 className="mt-4 text-balance font-serif text-6xl leading-none sm:text-8xl">{title}</h1>
         <p className="mx-auto mt-6 max-w-md leading-7 text-muted-foreground">{description}</p>
+
+        {canSyncPayment && (
+          <div className="mx-auto mt-6 max-w-md border-y py-4 text-sm" role="status" aria-live="polite">
+            {syncingPayment && !paymentStatusLabel && (
+              <p className="text-muted-foreground">Verificando pagamento...</p>
+            )}
+            {paymentStatusLabel && (
+              <p className="font-semibold text-foreground">{paymentStatusLabel}</p>
+            )}
+            {syncError && (
+              <p role="alert" className="mt-2 font-medium text-red-600">
+                {syncError}
+              </p>
+            )}
+          </div>
+        )}
 
         {(orderReference || paymentId) && (
           <dl className="mx-auto mt-8 max-w-md space-y-2 border-y py-5 text-left text-sm">
@@ -146,6 +231,21 @@ export function CheckoutReturnView({
           {secondaryAction && (
             <Button asChild variant="outline">
               <Link to={secondaryAction.to}>{secondaryAction.label}</Link>
+            </Button>
+          )}
+          {showVerifyButton && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void performSync()}
+              disabled={syncingPayment}
+            >
+              Verificar pagamento
+            </Button>
+          )}
+          {canSyncPayment && (
+            <Button asChild variant="outline">
+              <Link to="/minha-conta">Ver meus pedidos</Link>
             </Button>
           )}
         </div>

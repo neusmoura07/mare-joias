@@ -4,7 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record PaymentWebhookDTO(
-        Long id,
+        String id,
         String type,
         String action,
         WebhookData data

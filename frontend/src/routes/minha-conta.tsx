@@ -13,6 +13,7 @@ import {
   deleteCustomerAddress,
   getCustomerAddresses,
   getMyOrders,
+  syncOrderPayment,
   type AddressDto,
   type OrderDto,
 } from "@/services/api";
@@ -80,6 +81,8 @@ function MinhaContaPage() {
   const [orders, setOrders] = useState<OrderDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [syncingOrderId, setSyncingOrderId] = useState<string | null>(null);
+  const [orderSyncError, setOrderSyncError] = useState<string | null>(null);
 
   const [addresses, setAddresses] = useState<AddressDto[]>([]);
   const [addressesLoading, setAddressesLoading] = useState(true);
@@ -101,6 +104,7 @@ function MinhaContaPage() {
     setEmail(session.email);
     setLoading(true);
     setError(null);
+    setOrderSyncError(null);
 
     let active = true;
 
@@ -248,6 +252,42 @@ function MinhaContaPage() {
     }
   };
 
+  const handleSyncOrderPayment = async (orderId: string) => {
+    if (syncingOrderId !== null) return;
+
+    const session = getAuthSession();
+
+    if (!session) {
+      void navigate({ to: "/login", search: { redirect: "/minha-conta" } });
+      return;
+    }
+
+    setSyncingOrderId(orderId);
+    setOrderSyncError(null);
+
+    try {
+      const result = await syncOrderPayment(orderId, session.token);
+
+      setOrders((current) =>
+        current.map((order) =>
+          order.id === orderId ? { ...order, status: result.status } : order
+        )
+      );
+    } catch (err: unknown) {
+      if (err instanceof ApiHttpError && err.status === 401) {
+        clearStoredToken();
+        void navigate({ to: "/login", search: { redirect: "/minha-conta" } });
+        return;
+      }
+
+      setOrderSyncError(
+        err instanceof Error ? err.message : "Não foi possível verificar o pagamento."
+      );
+    } finally {
+      setSyncingOrderId(null);
+    }
+  };
+
   const handleLogout = () => {
     clearStoredToken();
     void navigate({ to: "/" });
@@ -292,6 +332,15 @@ function MinhaContaPage() {
             className="mt-6 rounded-md border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-600"
           >
             {error}
+          </div>
+        )}
+
+        {!loading && !error && orderSyncError && (
+          <div
+            role="alert"
+            className="mt-6 rounded-md border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-600"
+          >
+            {orderSyncError}
           </div>
         )}
 
@@ -345,6 +394,20 @@ function MinhaContaPage() {
                   Total {formatCurrency(order.totalAmountCents / 100)}
                 </p>
               </div>
+
+              {order.status === "PENDING" && (
+                <div className="mt-3 flex justify-end">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void handleSyncOrderPayment(order.id)}
+                    disabled={syncingOrderId === order.id}
+                  >
+                    {syncingOrderId === order.id ? "Verificando..." : "Verificar pagamento"}
+                  </Button>
+                </div>
+              )}
             </article>
           ))}
         </div>

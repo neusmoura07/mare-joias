@@ -12,6 +12,7 @@ import br.com.marejoias.checkout.repository.OrderRepository;
 import br.com.marejoias.identity.domain.entity.User;
 import br.com.marejoias.identity.domain.enums.Role;
 import br.com.marejoias.identity.repository.UserRepository;
+import br.com.marejoias.identity.service.TokenService;
 import br.com.marejoias.payment.controller.dto.MercadoPagoPaymentDetails;
 import br.com.marejoias.payment.service.MercadoPagoPaymentService;
 import io.cucumber.java.pt.Dado;
@@ -28,10 +29,12 @@ import javax.crypto.spec.SecretKeySpec;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -61,6 +64,9 @@ public class PaymentWebhookStepDefs {
     private UserRepository userRepository;
 
     @Autowired
+    private TokenService tokenService;
+
+    @Autowired
     private MercadoPagoPaymentService mercadoPagoPaymentService;
 
     @Value("${mercadopago.webhook-secret}")
@@ -68,18 +74,29 @@ public class PaymentWebhookStepDefs {
 
     private ResultActions resultActions;
     private UUID currentOrderId;
+    private User currentOwner;
     private UUID currentSizeId;
     private String currentDataId;
     private int currentTotalCents = DEFAULT_TOTAL_CENTS;
-    private int currentShippingFeeCents = 0;
 
     @Dado("que existe um pedido com o status {string}")
     public void que_existe_um_pedido_com_o_status(String statusPedido) {
+        criarPedido(statusPedido, DEFAULT_TOTAL_CENTS, 0);
+    }
+
+    @Dado("que existe um pedido com o status {string} no valor total de {int} centavos incluindo frete de {int} centavos")
+    public void que_existe_um_pedido_com_o_status_no_valor_total_incluindo_frete(
+            String statusPedido, Integer totalCents, Integer shippingCents) {
+        criarPedido(statusPedido, totalCents, shippingCents);
+    }
+
+    private void criarPedido(String statusPedido, int totalCents, int shippingCents) {
         // Criamos um User falso (com e-mail e CPF dinâmicos para evitar conflitos de unique constraint)
+        long unique = System.nanoTime();
         User usuarioFalso = User.builder()
                 .name("Cliente Falso")
-                .email("falso_" + System.currentTimeMillis() + "@teste.com")
-                .cpf("000" + (System.currentTimeMillis() % 100000000))
+                .email("falso_" + unique + "@teste.com")
+                .cpf(String.format("%011d", Math.abs(unique % 100_000_000_000L)))
                 .passwordHash("senha123")
                 .role(Role.CUSTOMER)
                 .build();
@@ -89,16 +106,16 @@ public class PaymentWebhookStepDefs {
         Order pedido = Order.builder()
                 .user(usuarioFalso)
                 .status(OrderStatus.valueOf(statusPedido))
-                .totalAmountCents(DEFAULT_TOTAL_CENTS)
-                .shippingFeeCents(0)
+                .totalAmountCents(totalCents)
+                .shippingFeeCents(shippingCents)
                 .shippingAddress("Rua Teste")
                 .build();
 
         pedido = orderRepository.save(pedido);
         this.currentOrderId = pedido.getId();
+        this.currentOwner = usuarioFalso;
         this.currentSizeId = null;
-        this.currentTotalCents = DEFAULT_TOTAL_CENTS;
-        this.currentShippingFeeCents = 0;
+        this.currentTotalCents = totalCents;
         this.currentDataId = String.valueOf(System.currentTimeMillis());
     }
 
@@ -136,7 +153,6 @@ public class PaymentWebhookStepDefs {
 
         this.currentSizeId = tamanhoProduto.getId();
         this.currentTotalCents = quantidade * produto.getPriceCents();
-        this.currentShippingFeeCents = 0;
     }
 
     @Dado("que não existe nenhum pedido com o ID informado")
@@ -181,6 +197,41 @@ public class PaymentWebhookStepDefs {
                 .content(buildPayload(currentDataId)));
     }
 
+    @Quando("o dono do pedido sincronizar o pagamento aprovado no valor {string}")
+    public void o_dono_do_pedido_sincronizar_o_pagamento_aprovado_no_valor(String valor) throws Exception {
+        when(mercadoPagoPaymentService.findLatestPaymentByExternalReference(any(UUID.class)))
+                .thenReturn(Optional.of(new MercadoPagoPaymentDetails(
+                        currentDataId,
+                        currentOrderId,
+                        "approved",
+                        new BigDecimal(valor),
+                        "BRL")));
+
+        String token = tokenService.generateToken(currentOwner);
+        resultActions = mockMvc.perform(post("/api/v1/payments/orders/{orderId}/sync", currentOrderId)
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"));
+    }
+
+    @Quando("outro cliente autenticado tentar sincronizar o pagamento deste pedido")
+    public void outro_cliente_autenticado_tentar_sincronizar_o_pagamento_deste_pedido() throws Exception {
+        long unique = System.nanoTime();
+        User intruso = userRepository.save(User.builder()
+                .name("Cliente Intruso")
+                .email("intruso_" + unique + "@teste.com")
+                .cpf(String.format("%011d", Math.abs(unique % 100_000_000_000L)))
+                .passwordHash("senha123")
+                .role(Role.CUSTOMER)
+                .build());
+
+        String token = tokenService.generateToken(intruso);
+        resultActions = mockMvc.perform(post("/api/v1/payments/orders/{orderId}/sync", currentOrderId)
+                .header("Authorization", "Bearer " + token)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{}"));
+    }
+
     private void enviarWebhook(String statusPagamento, String valor, String moeda) throws Exception {
         // A API do Mercado Pago é simulada: devolve o pedido atual, o status e o valor/moeda do cenário
         when(mercadoPagoPaymentService.getPaymentDetails(anyLong()))
@@ -203,7 +254,7 @@ public class PaymentWebhookStepDefs {
     }
 
     private String valorPadrao() {
-        return BigDecimal.valueOf((long) currentTotalCents + currentShippingFeeCents)
+        return BigDecimal.valueOf(currentTotalCents)
                 .movePointLeft(2)
                 .toPlainString();
     }

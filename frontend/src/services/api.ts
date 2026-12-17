@@ -63,6 +63,13 @@ export interface OrderDto {
   items: OrderItemDto[];
 }
 
+/** Alinhado ao OrderPaymentSyncDTO do backend. */
+export interface OrderPaymentSyncDto {
+  orderId: string;
+  status: string;
+  paymentGatewayId?: string | null;
+}
+
 /** Alinhado ao ProductSummaryDTO do backend (campos opcionais podem vir `null`). */
 export interface ProductSummaryDto {
   id: string;
@@ -169,6 +176,22 @@ export async function getMyOrders(token: string): Promise<OrderDto[]> {
   });
 
   return Array.isArray(data) ? data : [];
+}
+
+export async function syncOrderPayment(
+  orderId: string,
+  token: string,
+  paymentId?: string
+): Promise<OrderPaymentSyncDto> {
+  return httpPost<OrderPaymentSyncDto>(
+    `/payments/orders/${orderId}/sync`,
+    paymentId ? { paymentId } : undefined,
+    {
+      auth: true,
+      token,
+      errorMessage: "Não foi possível verificar o pagamento.",
+    }
+  );
 }
 
 export async function getAdminOrders(token: string): Promise<OrderDto[]> {

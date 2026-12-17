@@ -8,7 +8,13 @@ import br.com.marejoias.checkout.domain.entity.OrderStatus;
 import br.com.marejoias.checkout.repository.OrderItemRepository;
 import br.com.marejoias.checkout.repository.OrderRepository;
 import br.com.marejoias.payment.controller.dto.MercadoPagoPaymentDetails;
+import br.com.marejoias.payment.controller.dto.OrderPaymentSyncDTO;
+import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,11 +22,15 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class PaymentService {
+
+    private static final Logger log = LoggerFactory.getLogger(PaymentService.class);
 
     private static final Set<String> CANCELLED_STATUSES =
             Set.of("rejected", "cancelled", "refunded", "charged_back");
@@ -38,15 +48,16 @@ public class PaymentService {
         // 1. Valida a assinatura HMAC antes de qualquer consulta ou escrita
         webhookVerifier.verify(xSignature, xRequestId, dataId);
 
-        // 2. Ignora eventos que não sejam de pagamento (ex.: merchant_order)
+        // 2. Ignora eventos que não sejam de pagamento (ex.: merchant_order / topic_merchant_order_wh)
         if (eventType != null && !"payment".equalsIgnoreCase(eventType)) {
+            log.info("Webhook ignorado por tipo não-pagamento. eventType={} dataId={}", eventType, dataId);
             return;
         }
 
         // 3. data.id deve ser o ID numérico do pagamento no Mercado Pago
         Long paymentId;
         try {
-            paymentId = Long.parseLong(dataId);
+            paymentId = Long.parseLong(dataId.trim());
         } catch (NumberFormatException e) {
             throw new NumberFormatException("ID de pagamento inválido");
         }
@@ -58,15 +69,94 @@ public class PaymentService {
         Order order = orderRepository.findById(details.orderId())
                 .orElseThrow(() -> new IllegalArgumentException("Pedido não encontrado"));
 
-        // 6. Trava de idempotência contra pagamento duplo
+        // 6. Trava de idempotência contra pagamento duplo (aceita reentrega do mesmo paymentId já aprovado)
         if (OrderStatus.PAID.equals(order.getStatus())) {
+            if (details.paymentId() != null && details.paymentId().equals(order.getPaymentGatewayId())) {
+                log.info("Webhook idempotente ignorado para pagamento já confirmado. orderId={} paymentId={}",
+                        order.getId(), details.paymentId());
+                return;
+            }
             throw new IllegalStateException("Este pedido já foi pago anteriormente");
         }
 
-        // 7. Persiste o ID do pagamento no gateway
+        aplicarDetalhesPagamento(order, details);
+        orderRepository.save(order);
+        log.info("Pedido atualizado via webhook. orderId={} paymentId={} status={}",
+                order.getId(), order.getPaymentGatewayId(), order.getStatus());
+    }
+
+    /**
+     * Sincroniza o status de pagamento de um pedido pendente consultando de forma autoritativa
+     * a API do Mercado Pago. Exige autenticação e validação de posse (dono do pedido ou ADMIN).
+     */
+    @Transactional
+    public OrderPaymentSyncDTO syncOrderPayment(UUID orderId, String paymentIdParam, Authentication authentication) {
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new EntityNotFoundException("Pedido não encontrado"));
+
+        validarPossePedido(order, authentication);
+
+        // Pedidos que já saíram de PENDING não precisam reconsultar o gateway
+        if (!OrderStatus.PENDING.equals(order.getStatus())) {
+            return OrderPaymentSyncDTO.from(order);
+        }
+
+        Optional<MercadoPagoPaymentDetails> detailsOpt = resolvePaymentDetailsForSync(order, paymentIdParam);
+        if (detailsOpt.isEmpty()) {
+            return OrderPaymentSyncDTO.from(order);
+        }
+
+        MercadoPagoPaymentDetails details = detailsOpt.get();
+        if (!order.getId().equals(details.orderId())) {
+            throw new AccessDeniedException("Pagamento não pertence ao pedido informado.");
+        }
+
+        aplicarDetalhesPagamento(order, details);
+        orderRepository.save(order);
+        log.info("Pedido sincronizado com o Mercado Pago. orderId={} paymentId={} status={}",
+                order.getId(), order.getPaymentGatewayId(), order.getStatus());
+
+        return OrderPaymentSyncDTO.from(order);
+    }
+
+    private Optional<MercadoPagoPaymentDetails> resolvePaymentDetailsForSync(Order order, String paymentIdParam) {
+        if (paymentIdParam != null && !paymentIdParam.isBlank()) {
+            String trimmed = paymentIdParam.trim();
+            try {
+                Long paymentId = Long.parseLong(trimmed);
+                return Optional.of(mercadoPagoPaymentService.getPaymentDetails(paymentId));
+            } catch (NumberFormatException ignored) {
+                // Parâmetros não numéricos (ex.: fluxo simulado DEV-...) caem na busca segura por external_reference
+            }
+        }
+
+        return mercadoPagoPaymentService.findLatestPaymentByExternalReference(order.getId());
+    }
+
+    private void validarPossePedido(Order order, Authentication authentication) {
+        if (authentication == null || authentication.getName() == null) {
+            throw new AccessDeniedException("Você não tem permissão para consultar este pedido.");
+        }
+
+        boolean isAdmin = authentication.getAuthorities() != null
+                && authentication.getAuthorities().stream()
+                .anyMatch(authority -> "ROLE_ADMIN".equals(authority.getAuthority()));
+
+        if (isAdmin) {
+            return;
+        }
+
+        String ownerEmail = order.getUser() != null ? order.getUser().getEmail() : null;
+        if (ownerEmail == null || !ownerEmail.equalsIgnoreCase(authentication.getName())) {
+            throw new AccessDeniedException("Você não tem permissão para consultar este pedido.");
+        }
+    }
+
+    private void aplicarDetalhesPagamento(Order order, MercadoPagoPaymentDetails details) {
+        // Persiste o ID do pagamento no gateway
         order.setPaymentGatewayId(details.paymentId());
 
-        // 8. Mapeia o status real do Mercado Pago
+        // Mapeia o status real do Mercado Pago
         String status = details.status();
         if (status != null && "approved".equalsIgnoreCase(status)) {
             // Aprovação tardia de um pedido já cancelado não pode "ressuscitar" o pedido
@@ -82,9 +172,6 @@ public class PaymentService {
                 order.setStatus(OrderStatus.CANCELLED);
             }
         }
-
-        // 9. Persiste as alterações
-        orderRepository.save(order);
     }
 
     /**
@@ -117,12 +204,15 @@ public class PaymentService {
         }
     }
 
+    /**
+     * {@code Order.totalAmountCents} já armazena o valor total do pedido incluindo {@code shippingFeeCents}
+     * (calculado em {@code CheckoutService.processCheckout}), portanto não deve somar o frete novamente.
+     */
     private BigDecimal calcularTotalEsperadoEmCentavos(Order order) {
-        if (order.getTotalAmountCents() == null) {
+        if (order.getTotalAmountCents() == null || order.getTotalAmountCents() < 0) {
             throw new IllegalStateException("Valor do pedido inválido");
         }
-        int shippingFeeCents = order.getShippingFeeCents() != null ? order.getShippingFeeCents() : 0;
-        return BigDecimal.valueOf((long) order.getTotalAmountCents() + shippingFeeCents);
+        return BigDecimal.valueOf(order.getTotalAmountCents());
     }
 
     /**
