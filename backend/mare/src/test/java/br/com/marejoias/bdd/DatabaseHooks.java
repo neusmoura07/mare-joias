@@ -2,6 +2,7 @@ package br.com.marejoias.bdd;
 
 import br.com.marejoias.catalog.repository.CategoryRepository;
 import br.com.marejoias.catalog.repository.MaterialRepository;
+import br.com.marejoias.catalog.repository.ProductImageRepository;
 import br.com.marejoias.catalog.repository.ProductRepository;
 import br.com.marejoias.catalog.repository.ProductSizeRepository;
 import br.com.marejoias.checkout.repository.OrderItemRepository;
@@ -35,6 +36,9 @@ public class DatabaseHooks {
     @Autowired
     private ProductSizeRepository productSizeRepository;
 
+    @Autowired
+    private ProductImageRepository productImageRepository;
+
     // 1. Injetar os novos repositórios do seu módulo
     @Autowired
     private OrderRepository orderRepository;
@@ -55,6 +59,7 @@ public class DatabaseHooks {
         orderRepository.deleteAll();
 
         // 3. Depois apagar as tabelas de Catálogo
+        productImageRepository.deleteAll();
         productSizeRepository.deleteAll();
         productRepository.deleteAll();
         categoryRepository.deleteAll();

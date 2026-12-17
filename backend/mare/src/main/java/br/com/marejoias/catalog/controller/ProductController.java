@@ -2,6 +2,7 @@ package br.com.marejoias.catalog.controller;
 
 import br.com.marejoias.catalog.controller.dto.ProductCreateDTO;
 import br.com.marejoias.catalog.controller.dto.ProductDetailDTO;
+import br.com.marejoias.catalog.controller.dto.ProductImageDTO;
 import br.com.marejoias.catalog.controller.dto.ProductSizeCreateDTO;
 import br.com.marejoias.catalog.controller.dto.ProductSummaryDTO;
 import br.com.marejoias.catalog.controller.dto.ProductUpdateDTO;
@@ -18,6 +19,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
@@ -118,6 +120,32 @@ public class ProductController {
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(Map.of("message", e.getMessage()));
         }
+    }
+
+    @PostMapping("/{productId}/images")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<ProductImageDTO> addGalleryImage(
+            @PathVariable UUID productId,
+            @RequestParam("file") MultipartFile file) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(productService.addProductGalleryImage(productId, file));
+    }
+
+    @DeleteMapping("/{productId}/images/{imageId}")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<Void> deleteGalleryImage(
+            @PathVariable UUID productId,
+            @PathVariable UUID imageId) {
+        productService.deleteProductGalleryImage(productId, imageId);
+        return ResponseEntity.noContent().build();
+    }
+
+    @PatchMapping("/{productId}/images/{imageId}/primary")
+    @PreAuthorize("hasRole('ADMIN')")
+    public ResponseEntity<List<ProductImageDTO>> setPrimaryGalleryImage(
+            @PathVariable UUID productId,
+            @PathVariable UUID imageId) {
+        return ResponseEntity.ok(productService.setPrimaryProductImage(productId, imageId));
     }
 
     @GetMapping("/id/{id}")

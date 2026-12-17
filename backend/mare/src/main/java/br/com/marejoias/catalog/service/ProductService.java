@@ -2,6 +2,7 @@ package br.com.marejoias.catalog.service;
 
 import br.com.marejoias.catalog.controller.dto.ProductCreateDTO;
 import br.com.marejoias.catalog.controller.dto.ProductDetailDTO;
+import br.com.marejoias.catalog.controller.dto.ProductImageDTO;
 import br.com.marejoias.catalog.controller.dto.ProductSizeCreateDTO;
 import br.com.marejoias.catalog.controller.dto.ProductSizeDTO;
 import br.com.marejoias.catalog.controller.dto.ProductUpdateDTO;
@@ -9,11 +10,13 @@ import br.com.marejoias.catalog.controller.dto.StockUpdateDTO;
 import br.com.marejoias.catalog.domain.entity.Category;
 import br.com.marejoias.catalog.domain.entity.Material;
 import br.com.marejoias.catalog.domain.entity.Product;
+import br.com.marejoias.catalog.domain.entity.ProductImage;
 import br.com.marejoias.catalog.domain.entity.ProductSize;
 import br.com.marejoias.catalog.exception.DuplicateSkuException;
 import br.com.marejoias.catalog.exception.DuplicateSlugException;
 import br.com.marejoias.catalog.repository.CategoryRepository;
 import br.com.marejoias.catalog.repository.MaterialRepository;
+import br.com.marejoias.catalog.repository.ProductImageRepository;
 import br.com.marejoias.catalog.repository.ProductRepository;
 import br.com.marejoias.catalog.repository.ProductSizeRepository;
 import jakarta.persistence.EntityNotFoundException;
@@ -31,10 +34,13 @@ import java.util.UUID;
 @RequiredArgsConstructor
 public class ProductService {
 
+    public static final int MAX_GALLERY_IMAGES = 6;
+
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
     private final MaterialRepository materialRepository;
     private final ProductSizeRepository productSizeRepository;
+    private final ProductImageRepository productImageRepository;
 
     private final ImageStorageService imageStorageService;
     private final ImageUploadValidator imageUploadValidator;
@@ -193,6 +199,90 @@ public class ProductService {
         productRepository.save(product);
     }
 
+    @Transactional
+    public ProductImageDTO addProductGalleryImage(UUID productId, MultipartFile file) {
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -> new EntityNotFoundException("Produto não encontrado"));
+
+        long currentCount = productImageRepository.countByProductId(productId);
+        if (currentCount >= MAX_GALLERY_IMAGES) {
+            throw new IllegalStateException("Limite máximo de " + MAX_GALLERY_IMAGES + " fotos por produto atingido.");
+        }
+
+        imageUploadValidator.validate(file);
+        String imageUrl = imageStorageService.uploadImage(file);
+
+        ProductImage saved = productImageRepository.save(ProductImage.builder()
+                .product(product)
+                .imageUrl(imageUrl)
+                .displayOrder((int) currentCount)
+                .build());
+
+        if (product.getImageUrl() == null || product.getImageUrl().isBlank()) {
+            product.setImageUrl(imageUrl);
+            productRepository.save(product);
+        }
+
+        return ProductImageDTO.from(saved);
+    }
+
+    @Transactional
+    public void deleteProductGalleryImage(UUID productId, UUID imageId) {
+        ProductImage image = productImageRepository.findById(imageId)
+                .orElseThrow(() -> new EntityNotFoundException("Imagem não encontrada"));
+
+        if (image.getProduct() == null || !productId.equals(image.getProduct().getId())) {
+            throw new EntityNotFoundException("Imagem não encontrada");
+        }
+
+        Product product = image.getProduct();
+        String removedUrl = image.getImageUrl();
+
+        productImageRepository.delete(image);
+
+        List<ProductImage> remaining = productImageRepository.findByProductIdOrderByDisplayOrderAsc(productId).stream()
+                .filter(img -> !imageId.equals(img.getId()))
+                .toList();
+
+        for (int i = 0; i < remaining.size(); i++) {
+            remaining.get(i).setDisplayOrder(i);
+        }
+        productImageRepository.saveAll(remaining);
+
+        if (removedUrl != null && removedUrl.equals(product.getImageUrl())) {
+            product.setImageUrl(remaining.isEmpty() ? null : remaining.get(0).getImageUrl());
+            productRepository.save(product);
+        }
+    }
+
+    @Transactional
+    public List<ProductImageDTO> setPrimaryProductImage(UUID productId, UUID imageId) {
+        Product product = productRepository.findById(productId)
+                .orElseThrow(() -> new EntityNotFoundException("Produto não encontrado"));
+
+        List<ProductImage> images = productImageRepository.findByProductIdOrderByDisplayOrderAsc(productId);
+        ProductImage target = images.stream()
+                .filter(img -> imageId.equals(img.getId()))
+                .findFirst()
+                .orElseThrow(() -> new EntityNotFoundException("Imagem não encontrada"));
+
+        target.setDisplayOrder(0);
+        int order = 1;
+        for (ProductImage img : images) {
+            if (!imageId.equals(img.getId())) {
+                img.setDisplayOrder(order++);
+            }
+        }
+        productImageRepository.saveAll(images);
+
+        product.setImageUrl(target.getImageUrl());
+        productRepository.save(product);
+
+        return productImageRepository.findByProductIdOrderByDisplayOrderAsc(productId).stream()
+                .map(ProductImageDTO::from)
+                .toList();
+    }
+
     public ProductDetailDTO getProductDetailById(UUID id) {
         Product product = productRepository.findById(id)
                 .orElseThrow(() -> new EntityNotFoundException("Produto não encontrado"));
@@ -211,6 +301,10 @@ public class ProductService {
     private ProductDetailDTO buildProductDetailDTO(Product product) {
         List<ProductSizeDTO> sizes = productSizeRepository.findByProductId(product.getId()).stream()
                 .map(size -> new ProductSizeDTO(size.getId(), size.getSizeName(), size.getStockQuantity()))
+                .toList();
+
+        List<ProductImageDTO> images = productImageRepository.findByProductIdOrderByDisplayOrderAsc(product.getId()).stream()
+                .map(ProductImageDTO::from)
                 .toList();
 
         Category category = product.getCategory();
@@ -234,7 +328,8 @@ public class ProductService {
                 category != null ? category.getId() : null,
                 category != null ? category.getName() : null,
                 category != null ? category.getSlug() : null,
-                sizes
+                sizes,
+                images
         );
     }
 }

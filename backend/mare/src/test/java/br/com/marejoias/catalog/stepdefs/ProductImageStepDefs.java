@@ -1,6 +1,8 @@
 package br.com.marejoias.catalog.stepdefs;
 
 import br.com.marejoias.catalog.domain.entity.Product;
+import br.com.marejoias.catalog.domain.entity.ProductImage;
+import br.com.marejoias.catalog.repository.ProductImageRepository;
 import br.com.marejoias.catalog.repository.ProductRepository;
 import br.com.marejoias.catalog.service.ImageStorageService;
 import io.cucumber.java.pt.Dado;
@@ -13,13 +15,16 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
+import java.util.List;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -38,6 +43,9 @@ public class ProductImageStepDefs {
 
     @Autowired
     private ProductRepository productRepository;
+
+    @Autowired
+    private ProductImageRepository productImageRepository;
 
     @Autowired
     private ImageStorageService imageStorageService;
@@ -121,6 +129,39 @@ public class ProductImageStepDefs {
     @Quando("eu enviar um arquivo de imagem válido para a rota de upload de um produto inexistente")
     public void eu_enviar_um_arquivo_de_imagem_valido_para_a_rota_de_upload_de_um_produto_inexistente() throws Exception {
         eu_enviar_um_arquivo_de_imagem_valido_para_a_rota_de_upload_deste_produto();
+    }
+
+    @Quando("eu adicionar a foto de galeria com URL {string} neste produto")
+    public void eu_adicionar_a_foto_de_galeria_com_url_neste_produto(String urlRetornada) throws Exception {
+        MockMultipartFile fakeImage = new MockMultipartFile(
+                "file",
+                "galeria.jpg",
+                "image/jpeg",
+                JPEG_BYTES
+        );
+        when(imageStorageService.uploadImage(any())).thenReturn(urlRetornada);
+
+        resultActions = mockMvc.perform(multipart("/api/v1/products/" + currentProductId + "/images")
+                .file(fakeImage)
+                .with(securityUser));
+    }
+
+    @Quando("eu definir a última foto adicionada como principal deste produto")
+    public void eu_definir_a_ultima_foto_adicionada_como_principal_deste_produto() throws Exception {
+        List<ProductImage> images = productImageRepository.findByProductIdOrderByDisplayOrderAsc(currentProductId);
+        UUID lastImageId = images.get(images.size() - 1).getId();
+
+        resultActions = mockMvc.perform(patch("/api/v1/products/" + currentProductId + "/images/" + lastImageId + "/primary")
+                .with(securityUser));
+    }
+
+    @Quando("eu remover a primeira foto da galeria deste produto")
+    public void eu_remover_a_primeira_foto_da_galeria_deste_produto() throws Exception {
+        List<ProductImage> images = productImageRepository.findByProductIdOrderByDisplayOrderAsc(currentProductId);
+        UUID firstImageId = images.get(0).getId();
+
+        resultActions = mockMvc.perform(delete("/api/v1/products/" + currentProductId + "/images/" + firstImageId)
+                .with(securityUser));
     }
 
     @Então("a API de catálogo deve retornar o status HTTP {int}")

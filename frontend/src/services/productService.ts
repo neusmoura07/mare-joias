@@ -1,5 +1,5 @@
-import { ApiHttpError, httpGet } from "@/lib/http";
-import type { ProductDetail, ProductSize } from "@/types/product";
+import { ApiHttpError, httpDelete, httpGet, httpPatch, httpPost } from "@/lib/http";
+import type { ProductDetail, ProductImageItem, ProductSize } from "@/types/product";
 
 /**
  * O TanStack Router (`produto.$slug`) acessa `sizes[0]` apenas depois de `sizes.length > 0`.
@@ -77,4 +77,46 @@ export async function getProductBySlug(slug: string): Promise<ProductDetailRespo
 
     throw error;
   }
+}
+
+/** Envia uma imagem para a galeria do produto (exclusivo ADMIN). */
+export async function uploadProductGalleryImage(
+  productId: string,
+  file: File,
+  token: string
+): Promise<ProductImageItem> {
+  const formData = new FormData();
+  formData.append("file", file);
+
+  return httpPost<ProductImageItem>(`/products/${productId}/images`, formData, {
+    auth: true,
+    token,
+    errorMessage: "Não foi possível enviar a imagem para a galeria.",
+  });
+}
+
+/** Remove uma imagem da galeria do produto (exclusivo ADMIN). */
+export async function deleteProductGalleryImage(
+  productId: string,
+  imageId: string,
+  token: string
+): Promise<void> {
+  return httpDelete<void>(`/products/${productId}/images/${imageId}`, {
+    auth: true,
+    token,
+    errorMessage: "Não foi possível remover a imagem da galeria.",
+  });
+}
+
+/** Define uma imagem da galeria como foto principal/capa (exclusivo ADMIN). */
+export async function setPrimaryProductImage(
+  productId: string,
+  imageId: string,
+  token: string
+): Promise<ProductImageItem[]> {
+  return httpPatch<ProductImageItem[]>(`/products/${productId}/images/${imageId}/primary`, undefined, {
+    auth: true,
+    token,
+    errorMessage: "Não foi possível definir a imagem principal.",
+  });
 }

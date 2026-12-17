@@ -4,6 +4,7 @@ import br.com.marejoias.catalog.domain.entity.Product;
 import br.com.marejoias.catalog.exception.InvalidImageException;
 import br.com.marejoias.catalog.repository.CategoryRepository;
 import br.com.marejoias.catalog.repository.MaterialRepository;
+import br.com.marejoias.catalog.repository.ProductImageRepository;
 import br.com.marejoias.catalog.repository.ProductRepository;
 import br.com.marejoias.catalog.repository.ProductSizeRepository;
 import br.com.marejoias.catalog.service.ImageStorageService;
@@ -48,6 +49,9 @@ public class ProductImageUploadServiceTest {
     private ProductSizeRepository productSizeRepository;
 
     @Mock
+    private ProductImageRepository productImageRepository;
+
+    @Mock
     private ImageStorageService imageStorageService;
 
     private ProductService productService(long maxImageSizeBytes) {
@@ -56,6 +60,7 @@ public class ProductImageUploadServiceTest {
                 categoryRepository,
                 materialRepository,
                 productSizeRepository,
+                productImageRepository,
                 imageStorageService,
                 new ImageUploadValidator(maxImageSizeBytes));
     }
