@@ -314,7 +314,7 @@ function AdminFrete() {
   const isBusy = creating || savingEdit || busyId !== null || savingConfig;
 
   return (
-    <div className="p-8">
+    <div className="p-4 sm:p-6 lg:p-8">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="flex items-center gap-2 text-3xl font-bold text-slate-800">
@@ -466,7 +466,7 @@ function AdminFrete() {
         </form>
       </section>
 
-      <section className="rounded-lg border border-slate-200 bg-white shadow-sm">
+      <section className="overflow-x-auto rounded-lg border border-slate-200 bg-white shadow-sm">
         {loading ? (
           <p className="p-6 text-sm font-medium text-slate-500">A carregar cidades atendidas...</p>
         ) : cities.length === 0 ? (

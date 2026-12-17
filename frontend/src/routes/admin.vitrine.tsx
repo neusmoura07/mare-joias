@@ -170,7 +170,7 @@ function AdminVitrine() {
   const isBusy = saving || uploading;
 
   return (
-    <div className="p-8">
+    <div className="p-4 sm:p-6 lg:p-8">
       <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h1 className="text-3xl font-bold text-slate-800">Vitrine</h1>
