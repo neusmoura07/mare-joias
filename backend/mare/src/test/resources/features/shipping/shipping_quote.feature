@@ -40,3 +40,19 @@ Funcionalidade: Cotação de frete por cidade atendida
     Quando eu cadastrar a cidade "Arapiraca" do estado "AL" com frete de 900 centavos
     Então a API de frete deve retornar o status HTTP 201
     E a cidade "Arapiraca" deve estar disponível na base de dados
+
+  Cenário: Visitante consulta a configuração pública de frete grátis
+    Quando um visitante consultar a configuração de frete grátis
+    Então a API de frete deve retornar o status HTTP 200
+    E a configuração de frete grátis deve estar ativa com valor mínimo de 19999 centavos
+
+  Cenário: Administrador atualiza a configuração de frete grátis
+    Dado que estou autenticado no painel de frete como administrador
+    Quando eu atualizar a configuração de frete grátis para ativa com valor mínimo de 14999 centavos como administrador
+    Então a API de frete deve retornar o status HTTP 200
+    E a configuração de frete grátis deve estar ativa com valor mínimo de 14999 centavos
+
+  Cenário: Cliente comum não pode alterar a configuração de frete grátis
+    Dado que estou autenticado no painel de frete como cliente comum
+    Quando eu tentar atualizar a configuração de frete grátis para ativa com valor mínimo de 1000 centavos como cliente comum
+    Então a API de frete deve retornar o status HTTP 403

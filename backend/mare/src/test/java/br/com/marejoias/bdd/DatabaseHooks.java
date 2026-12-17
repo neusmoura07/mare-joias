@@ -9,7 +9,9 @@ import br.com.marejoias.checkout.repository.OrderRepository;
 import br.com.marejoias.customer.repository.AddressRepository;
 import br.com.marejoias.identity.repository.UserRepository;
 import br.com.marejoias.shipping.domain.entity.ShippingCity;
+import br.com.marejoias.shipping.domain.entity.ShippingConfig;
 import br.com.marejoias.shipping.repository.ShippingCityRepository;
+import br.com.marejoias.shipping.repository.ShippingConfigRepository;
 import io.cucumber.java.Before;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -43,6 +45,9 @@ public class DatabaseHooks {
     @Autowired
     private ShippingCityRepository shippingCityRepository;
 
+    @Autowired
+    private ShippingConfigRepository shippingConfigRepository;
+
     @Before // ou @After
     public void cleanDatabase() {
         // 2. Apagar PRIMEIRO as tabelas filhas do Checkout
@@ -67,6 +72,12 @@ public class DatabaseHooks {
                 .normalizedCity("maceio")
                 .feeCents(700)
                 .isActive(true)
+                .build());
+
+        shippingConfigRepository.deleteAll();
+        shippingConfigRepository.save(ShippingConfig.builder()
+                .freeShippingEnabled(true)
+                .freeShippingMinCents(19999)
                 .build());
     }
 }

@@ -105,6 +105,7 @@ class CheckoutServiceTest {
         when(addressRepository.findById(addressId)).thenReturn(Optional.of(address));
         when(productSizeRepository.findByIdForUpdate(sizeId)).thenReturn(Optional.of(productSize));
         when(shippingService.calculateRequiredFeeCents(address.getZipCode())).thenReturn(700);
+        when(shippingService.applyFreeShippingIfEligible(700, 30000)).thenReturn(700);
         stubOrderIdOnSave();
         when(paymentService.createPaymentPreference(any(Order.class), anyList())).thenReturn(fakePaymentUrl);
 

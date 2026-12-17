@@ -26,6 +26,18 @@ export interface ShippingCityPayload {
   feeCents: number;
 }
 
+/** Alinhado ao ShippingConfigDTO do backend. */
+export interface ShippingConfigDto {
+  freeShippingEnabled: boolean;
+  freeShippingMinCents: number;
+}
+
+/** Configuração padrão usada apenas como fallback de UI quando a consulta falha. */
+export const DEFAULT_SHIPPING_CONFIG: ShippingConfigDto = {
+  freeShippingEnabled: true,
+  freeShippingMinCents: 19999,
+};
+
 const toArray = (data: ShippingCityDto[] | null | undefined): ShippingCityDto[] =>
   Array.isArray(data) ? data : [];
 
@@ -36,6 +48,25 @@ export async function getShippingQuote(zipCode: string): Promise<ShippingQuoteDt
 
   return httpGet<ShippingQuoteDto>(`/shipping/quote?${params.toString()}`, {
     errorMessage: "Não foi possível calcular o frete para este CEP.",
+  });
+}
+
+/** Configuração pública de frete grátis automático. */
+export async function getShippingConfig(): Promise<ShippingConfigDto> {
+  return httpGet<ShippingConfigDto>("/shipping/config", {
+    errorMessage: "Não foi possível carregar a configuração de frete grátis.",
+  });
+}
+
+/** Atualiza a configuração de frete grátis (exclusivo ADMIN). */
+export async function updateAdminShippingConfig(
+  payload: ShippingConfigDto,
+  token: string
+): Promise<ShippingConfigDto> {
+  return httpPut<ShippingConfigDto>("/admin/shipping/config", payload, {
+    auth: true,
+    token,
+    errorMessage: "Não foi possível salvar a configuração de frete grátis.",
   });
 }
 

@@ -13,6 +13,8 @@ const serviceMocks = vi.hoisted(() => ({
   updateShippingCity: vi.fn(),
   activateShippingCity: vi.fn(),
   deactivateShippingCity: vi.fn(),
+  getShippingConfig: vi.fn(),
+  updateAdminShippingConfig: vi.fn(),
 }));
 
 vi.mock("@/services/shippingService", () => serviceMocks);
@@ -76,6 +78,14 @@ const storeValidSession = (): string => {
 
 beforeEach(() => {
   Object.values(serviceMocks).forEach((mock) => mock.mockReset());
+  serviceMocks.getShippingConfig.mockResolvedValue({
+    freeShippingEnabled: true,
+    freeShippingMinCents: 19999,
+  });
+  serviceMocks.updateAdminShippingConfig.mockImplementation(
+    (payload: { freeShippingEnabled: boolean; freeShippingMinCents: number }) =>
+      Promise.resolve(payload)
+  );
 });
 
 describe("AdminFrete", () => {
@@ -195,5 +205,46 @@ describe("AdminFrete", () => {
     render(createElement(AdminFrete));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Falha ao carregar cidades.");
+  });
+
+  it("carrega e salva a configuração de frete grátis", async () => {
+    const token = storeValidSession();
+    serviceMocks.getAdminShippingCities.mockResolvedValue([maceio]);
+    serviceMocks.getShippingConfig.mockResolvedValue({
+      freeShippingEnabled: true,
+      freeShippingMinCents: 19999,
+    });
+    serviceMocks.updateAdminShippingConfig.mockResolvedValue({
+      freeShippingEnabled: false,
+      freeShippingMinCents: 25000,
+    });
+
+    render(createElement(AdminFrete));
+
+    const enabledInput = (await screen.findByLabelText(
+      "Ativar frete grátis automático"
+    )) as HTMLInputElement;
+    const minInput = screen.getByLabelText("Valor mínimo (R$)");
+
+    expect(enabledInput).toBeChecked();
+    expect(minInput).toHaveValue("199,99");
+
+    const user = userEvent.setup();
+    await user.click(enabledInput);
+    await user.clear(minInput);
+    await user.type(minInput, "250,00");
+    await user.click(screen.getByRole("button", { name: "Salvar frete grátis" }));
+
+    await waitFor(() =>
+      expect(serviceMocks.updateAdminShippingConfig).toHaveBeenCalledWith(
+        { freeShippingEnabled: false, freeShippingMinCents: 25000 },
+        token
+      )
+    );
+    expect(
+      await screen.findByText("Configuração de frete grátis salva com sucesso.")
+    ).toBeInTheDocument();
+    expect(enabledInput).not.toBeChecked();
+    expect(minInput).toHaveValue("250,00");
   });
 });

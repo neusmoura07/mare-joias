@@ -1,12 +1,46 @@
+import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { Minus, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import { useCart } from "@/contexts/cart-context";
 import { formatCurrency } from "@/lib/format";
+import { getShippingConfig, type ShippingConfigDto } from "@/services/shippingService";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 
+const DEFAULT_SHIPPING_CONFIG: ShippingConfigDto = {
+  freeShippingEnabled: true,
+  freeShippingMinCents: 19999,
+};
+
 export function CartDrawer() {
   const { items, isOpen, setIsOpen, subtotal, updateQuantity, removeItem } = useCart();
+  const [shippingConfig, setShippingConfig] = useState<ShippingConfigDto>(DEFAULT_SHIPPING_CONFIG);
+
+  useEffect(() => {
+    let active = true;
+
+    getShippingConfig()
+      .then((config) => {
+        if (active) setShippingConfig(config);
+      })
+      .catch(() => {
+        if (active) setShippingConfig(DEFAULT_SHIPPING_CONFIG);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const subtotalCents = Math.round(subtotal * 100);
+  const freeShippingMinCents = shippingConfig.freeShippingMinCents;
+  const freeShippingEligible =
+    shippingConfig.freeShippingEnabled && subtotalCents > freeShippingMinCents;
+  const missingForFreeShippingCents = Math.max(0, freeShippingMinCents - subtotalCents);
+  const freeShippingProgress =
+    freeShippingMinCents > 0
+      ? Math.min(100, Math.max(0, (subtotalCents / freeShippingMinCents) * 100))
+      : 100;
   
   return (
     <Sheet open={isOpen} onOpenChange={setIsOpen}>
@@ -59,7 +93,35 @@ export function CartDrawer() {
                 <span>Subtotal</span>
                 <span>{formatCurrency(subtotal)}</span>
               </div>
-              <p className="mb-5 text-xs text-muted-foreground">Frete calculado no checkout.</p>
+              {shippingConfig.freeShippingEnabled ? (
+                <div className="mb-5">
+                  {freeShippingEligible ? (
+                    <p className="text-xs font-semibold text-emerald-700">
+                      Você ganhou frete grátis nesta compra!
+                    </p>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      Faltam {formatCurrency(missingForFreeShippingCents / 100)} para frete grátis
+                      (acima de {formatCurrency(freeShippingMinCents / 100)}).
+                    </p>
+                  )}
+                  <div
+                    role="progressbar"
+                    aria-label="Progresso para frete grátis"
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={Math.round(freeShippingProgress)}
+                    className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted"
+                  >
+                    <div
+                      className="h-full rounded-full bg-gold transition-all"
+                      style={{ width: `${freeShippingProgress}%` }}
+                    />
+                  </div>
+                </div>
+              ) : (
+                <p className="mb-5 text-xs text-muted-foreground">Frete calculado no checkout.</p>
+              )}
               <Button asChild size="lg" className="w-full">
                 <Link to="/checkout" onClick={() => window.setTimeout(() => setIsOpen(false), 50)}>Ir para checkout</Link>
               </Button>

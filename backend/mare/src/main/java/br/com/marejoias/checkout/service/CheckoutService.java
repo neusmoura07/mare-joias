@@ -60,7 +60,7 @@ public class CheckoutService {
         }
 
         // Valida a cobertura de entrega antes de mexer no estoque; fora da área => 422
-        int shippingFeeCents = shippingService.calculateRequiredFeeCents(address.getZipCode());
+        int baseShippingFeeCents = shippingService.calculateRequiredFeeCents(address.getZipCode());
 
         List<OrderItem> itemsToSave = new ArrayList<>();
         int totalGeralCents = 0;
@@ -102,6 +102,8 @@ public class CheckoutService {
         }
 
         productSizeRepository.saveAll(lockedSizes.values());
+
+        int shippingFeeCents = shippingService.applyFreeShippingIfEligible(baseShippingFeeCents, totalGeralCents);
 
         Order order = Order.builder()
                 .user(user)
