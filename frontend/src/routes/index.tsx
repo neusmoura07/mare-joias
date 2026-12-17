@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight, Instagram } from "lucide-react";
-import heroSilver from "@/assets/hero-silver.jpg";
 
 // Importações atualizadas para usar a sua API
 import { getProducts } from "@/services/productService";
@@ -9,14 +8,6 @@ import { getHeroConfig, type HeroConfigDto } from "@/services/heroService";
 import type { Product } from "@/types/product";
 import { ProductCard } from "@/components/product-card";
 import { Button } from "@/components/ui/button";
-
-/** Textos padrão usados enquanto o banner configurável não carrega. */
-const DEFAULT_HERO: HeroConfigDto = {
-  collectionLabel: "Coleção 01 · Estado líquido",
-  title: "Prata em movimento.",
-  subtitle: "Formas livres, brilho intenso e peças que acompanham cada versão de você.",
-  imageUrl: null,
-};
 
 /** Ícone da marca WhatsApp (o lucide não inclui ícones de marcas). */
 function WhatsAppIcon({ className }: { className?: string }) {
@@ -36,13 +27,13 @@ function WhatsAppIcon({ className }: { className?: string }) {
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "PRATA — Joias em Prata 925" },
+      { title: "Maré Joias — Prata 925 & Semijoias" },
       {
         name: "description",
-        content: "Joias de prata autorais, marcantes e feitas para usar do seu jeito.",
+        content: "Joias em Prata 925 e semijoias autorais, marcantes e feitas para usar do seu jeito.",
       },
-      { property: "og:title", content: "PRATA — Joias em Prata 925" },
-      { property: "og:description", content: "Prata que acompanha seu ritmo e expressa quem você é." },
+      { property: "og:title", content: "Maré Joias — Prata 925 & Semijoias" },
+      { property: "og:description", content: "Joias que acompanham seu ritmo e expressam quem você é." },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -54,8 +45,8 @@ function Index() {
   // Estado para armazenar as joias que vêm do banco de dados
   const [recentProducts, setRecentProducts] = useState<Product[]>([]);
 
-  // Banner configurável pelo admin (fallback nos textos padrão da marca)
-  const [hero, setHero] = useState<HeroConfigDto>(DEFAULT_HERO);
+  // Banner configurável pelo admin: inicia vazio para evitar flash de textos/imagem padrão
+  const [hero, setHero] = useState<HeroConfigDto | null>(null);
   const [heroImageFailed, setHeroImageFailed] = useState(false);
 
   // Busca as 4 joias marcadas como lançamento ao abrir a página
@@ -68,44 +59,54 @@ function Index() {
   // Busca o banner principal configurado no painel administrativo
   useEffect(() => {
     getHeroConfig()
-      .then((config) => setHero({ ...DEFAULT_HERO, ...config }))
+      .then((config) => setHero(config))
       .catch((err) => console.error("Erro ao carregar o banner da home:", err));
   }, []);
 
   const heroImage =
-    !heroImageFailed && hero.imageUrl && hero.imageUrl.trim().length > 0
+    !heroImageFailed && hero?.imageUrl && hero.imageUrl.trim().length > 0
       ? hero.imageUrl
-      : heroSilver;
+      : null;
 
   return (
     <main>
       <section className="relative min-h-[calc(100svh-7rem)] overflow-hidden bg-primary text-primary-foreground">
-        <img
-          src={heroImage}
-          alt="Mulher usando colares e brincos de prata"
-          width={1200}
-          height={1504}
-          onError={() => setHeroImageFailed(true)}
-          className="absolute inset-0 h-full w-full object-cover object-center sm:object-[center_32%] lg:left-auto lg:w-[58%]"
-        />
+        {heroImage && (
+          <img
+            src={heroImage}
+            alt={hero?.title || "Banner principal Maré Joias"}
+            width={1200}
+            height={1504}
+            onError={() => setHeroImageFailed(true)}
+            className="absolute inset-0 h-full w-full object-cover object-center sm:object-[center_32%] lg:left-auto lg:w-[58%]"
+          />
+        )}
         <div className="absolute inset-0 bg-gradient-to-r from-primary via-primary/75 to-transparent lg:right-[42%]" />
         <div className="relative mx-auto flex min-h-[calc(100svh-7rem)] max-w-[1440px] items-end px-5 pb-16 pt-24 sm:px-8 lg:items-center lg:px-12 lg:pb-20">
-          <div className="max-w-2xl">
-            <p className="mb-5 text-[11px] font-bold uppercase tracking-[0.3em] text-gold">
-              {hero.collectionLabel}
-            </p>
-            <h1 className="text-balance text-7xl font-medium leading-[0.82] sm:text-8xl lg:text-[9rem]">
-              {hero.title}
-            </h1>
-            <p className="mt-7 max-w-md text-base leading-7 text-primary-foreground/75">
-              {hero.subtitle}
-            </p>
-            <Button asChild variant="gold" size="lg" className="mt-8">
-              <Link to="/catalogo">
-                Conhecer coleção <ArrowRight />
-              </Link>
-            </Button>
-          </div>
+          {hero && (
+            <div className="max-w-2xl">
+              {hero.collectionLabel && (
+                <p className="mb-5 text-[11px] font-bold uppercase tracking-[0.3em] text-gold">
+                  {hero.collectionLabel}
+                </p>
+              )}
+              {hero.title && (
+                <h1 className="text-balance text-7xl font-medium leading-[0.82] sm:text-8xl lg:text-[9rem]">
+                  {hero.title}
+                </h1>
+              )}
+              {hero.subtitle && (
+                <p className="mt-7 max-w-md text-base leading-7 text-primary-foreground/75">
+                  {hero.subtitle}
+                </p>
+              )}
+              <Button asChild variant="gold" size="lg" className="mt-8">
+                <Link to="/catalogo">
+                  Conhecer coleção <ArrowRight />
+                </Link>
+              </Button>
+            </div>
+          )}
         </div>
       </section>
       <section className="mx-auto max-w-[1440px] px-5 py-20 sm:px-8 lg:px-12 lg:py-28">
