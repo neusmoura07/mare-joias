@@ -11,7 +11,7 @@ import {
   getCustomerAddresses,
   type AddressDto,
 } from "@/services/api";
-import { getShippingQuote, type ShippingQuoteDto } from "@/services/shippingService";
+import { getShippingConfig, getShippingQuote, type ShippingConfigDto, type ShippingQuoteDto } from "@/services/shippingService";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -38,6 +38,11 @@ const NEW_ADDRESS_OPTION = "new-address";
 
 const CHECKOUT_ERROR_FALLBACK = "Não foi possível iniciar o pagamento. Tente novamente.";
 
+const DEFAULT_SHIPPING_CONFIG: ShippingConfigDto = {
+  freeShippingEnabled: true,
+  freeShippingMinCents: 19999,
+};
+
 function CheckoutPage() {
   const { items, subtotal, clearCart } = useCart();
   const [loading, setLoading] = useState(false);
@@ -51,6 +56,23 @@ function CheckoutPage() {
   const [shippingQuote, setShippingQuote] = useState<ShippingQuoteDto | null>(null);
   const [shippingLoading, setShippingLoading] = useState(false);
   const [shippingError, setShippingError] = useState<string | null>(null);
+  const [shippingConfig, setShippingConfig] = useState<ShippingConfigDto>(DEFAULT_SHIPPING_CONFIG);
+
+  useEffect(() => {
+    let active = true;
+
+    getShippingConfig()
+      .then((config) => {
+        if (active) setShippingConfig(config);
+      })
+      .catch(() => {
+        if (active) setShippingConfig(DEFAULT_SHIPPING_CONFIG);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const session = getAuthSession();
@@ -134,7 +156,18 @@ function CheckoutPage() {
 
   const shippingAvailable = shippingQuote?.available === true && shippingQuote.feeCents != null;
   const shippingUnavailable = shippingQuote !== null && !shippingQuote.available;
-  const shippingFeeCents = shippingAvailable ? (shippingQuote?.feeCents ?? 0) : 0;
+  const subtotalCents = Math.round(subtotal * 100);
+  const freeShippingEligible =
+    shippingConfig.freeShippingEnabled && subtotalCents > shippingConfig.freeShippingMinCents;
+  const missingForFreeShippingCents = Math.max(
+    0,
+    shippingConfig.freeShippingMinCents - subtotalCents
+  );
+  const shippingFeeCents = shippingAvailable
+    ? freeShippingEligible
+      ? 0
+      : (shippingQuote?.feeCents ?? 0)
+    : 0;
   const checkoutTotal = subtotal + shippingFeeCents / 100;
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -390,7 +423,11 @@ function CheckoutPage() {
                     <Spinner size="sm" className="text-gold" /> A calcular...
                   </span>
                 ) : shippingAvailable ? (
-                  <span className="text-gold">{formatCurrency(shippingFeeCents / 100)}</span>
+                  freeShippingEligible ? (
+                    <span className="text-gold">Grátis</span>
+                  ) : (
+                    <span className="text-gold">{formatCurrency(shippingFeeCents / 100)}</span>
+                  )
                 ) : shippingUnavailable ? (
                   <span className="text-red-300">Indisponível</span>
                 ) : (
@@ -402,6 +439,21 @@ function CheckoutPage() {
                   Entrega em {shippingQuote.cityName} - {shippingQuote.state}
                 </p>
               )}
+              {shippingConfig.freeShippingEnabled &&
+                !shippingUnavailable &&
+                (freeShippingEligible ? (
+                  shippingAvailable ? (
+                    <p className="mt-2 text-xs font-semibold text-gold">
+                      Você ganhou frete grátis!
+                    </p>
+                  ) : null
+                ) : (
+                  <p className="mt-2 text-xs text-primary-foreground/60">
+                    Frete grátis acima de{" "}
+                    {formatCurrency(shippingConfig.freeShippingMinCents / 100)}. Faltam{" "}
+                    {formatCurrency(missingForFreeShippingCents / 100)}.
+                  </p>
+                ))}
               {shippingUnavailable && (
                 <p
                   role="alert"

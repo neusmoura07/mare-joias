@@ -30,6 +30,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -187,6 +188,43 @@ public class ShippingQuoteStepDefs {
 
         assertTrue(city.isPresent(), "A cidade " + cityName + " deveria estar cadastrada");
         assertEquals(Boolean.TRUE, city.get().getIsActive());
+    }
+
+    @Quando("um visitante consultar a configuração de frete grátis")
+    public void umVisitanteConsultarAConfiguracaoDeFreteGratis() throws Exception {
+        resultActions = mockMvc.perform(get("/api/v1/shipping/config")
+                .contentType(MediaType.APPLICATION_JSON));
+    }
+
+    @Quando("eu atualizar a configuração de frete grátis para ativa com valor mínimo de {int} centavos como administrador")
+    public void euAtualizarAConfiguracaoDeFreteGratisComoAdministrador(Integer minCents) throws Exception {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("freeShippingEnabled", true);
+        body.put("freeShippingMinCents", minCents);
+
+        resultActions = mockMvc.perform(put("/api/v1/admin/shipping/config")
+                .header("Authorization", "Bearer " + adminToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(body)));
+    }
+
+    @Quando("eu tentar atualizar a configuração de frete grátis para ativa com valor mínimo de {int} centavos como cliente comum")
+    public void euTentarAtualizarAConfiguracaoDeFreteGratisComoClienteComum(Integer minCents) throws Exception {
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("freeShippingEnabled", true);
+        body.put("freeShippingMinCents", minCents);
+
+        resultActions = mockMvc.perform(put("/api/v1/admin/shipping/config")
+                .header("Authorization", "Bearer " + customerToken)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(objectMapper.writeValueAsString(body)));
+    }
+
+    @E("a configuração de frete grátis deve estar ativa com valor mínimo de {int} centavos")
+    public void aConfiguracaoDeFreteGratisDeveEstarAtivaComValorMinimoDeCentavos(Integer minCents) throws Exception {
+        resultActions
+                .andExpect(jsonPath("$.freeShippingEnabled").value(true))
+                .andExpect(jsonPath("$.freeShippingMinCents").value(minCents));
     }
 
     private void stubZipCodeLookup() {

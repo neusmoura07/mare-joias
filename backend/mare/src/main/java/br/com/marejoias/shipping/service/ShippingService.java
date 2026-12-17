@@ -3,9 +3,13 @@ package br.com.marejoias.shipping.service;
 import br.com.marejoias.shipping.controller.dto.ShippingCityCreateDTO;
 import br.com.marejoias.shipping.controller.dto.ShippingCityDTO;
 import br.com.marejoias.shipping.controller.dto.ShippingCityUpdateDTO;
+import br.com.marejoias.shipping.controller.dto.ShippingConfigDTO;
+import br.com.marejoias.shipping.controller.dto.ShippingConfigUpdateDTO;
 import br.com.marejoias.shipping.controller.dto.ShippingQuoteDTO;
 import br.com.marejoias.shipping.domain.entity.ShippingCity;
+import br.com.marejoias.shipping.domain.entity.ShippingConfig;
 import br.com.marejoias.shipping.repository.ShippingCityRepository;
+import br.com.marejoias.shipping.repository.ShippingConfigRepository;
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -26,7 +30,11 @@ public class ShippingService {
     public static final String NOT_COVERED_MESSAGE = "Ainda não realizamos entregas na cidade informada.";
     public static final String DUPLICATE_CITY_MESSAGE = "Já existe uma cidade cadastrada para este estado.";
 
+    public static final boolean DEFAULT_FREE_SHIPPING_ENABLED = true;
+    public static final int DEFAULT_FREE_SHIPPING_MIN_CENTS = 19999;
+
     private final ShippingCityRepository shippingCityRepository;
+    private final ShippingConfigRepository shippingConfigRepository;
     private final ZipCodeLookupService zipCodeLookupService;
 
     /**
@@ -88,6 +96,40 @@ public class ShippingService {
         return findActiveCity(address)
                 .map(ShippingCity::getFeeCents)
                 .orElseThrow(() -> new IllegalStateException(NOT_COVERED_MESSAGE));
+    }
+
+    /**
+     * Aplica a regra de frete grátis configurada no servidor: quando ativa e o subtotal
+     * dos produtos for estritamente maior que {@code freeShippingMinCents}, zera o frete.
+     */
+    @Transactional(readOnly = true)
+    public int applyFreeShippingIfEligible(int baseFeeCents, int subtotalCents) {
+        ShippingConfigDTO config = getConfig();
+        if (config.freeShippingEnabled() && subtotalCents > config.freeShippingMinCents()) {
+            return 0;
+        }
+        return baseFeeCents;
+    }
+
+    @Transactional(readOnly = true)
+    public ShippingConfigDTO getConfig() {
+        return shippingConfigRepository.findTopByOrderByIdAsc()
+                .map(ShippingConfigDTO::from)
+                .orElse(new ShippingConfigDTO(DEFAULT_FREE_SHIPPING_ENABLED, DEFAULT_FREE_SHIPPING_MIN_CENTS));
+    }
+
+    @Transactional
+    public ShippingConfigDTO updateConfig(ShippingConfigUpdateDTO dto) {
+        ShippingConfig config = shippingConfigRepository.findTopByOrderByIdAsc()
+                .orElseGet(() -> ShippingConfig.builder()
+                        .freeShippingEnabled(DEFAULT_FREE_SHIPPING_ENABLED)
+                        .freeShippingMinCents(DEFAULT_FREE_SHIPPING_MIN_CENTS)
+                        .build());
+
+        config.setFreeShippingEnabled(dto.freeShippingEnabled());
+        config.setFreeShippingMinCents(dto.freeShippingMinCents());
+
+        return ShippingConfigDTO.from(shippingConfigRepository.save(config));
     }
 
     @Transactional(readOnly = true)

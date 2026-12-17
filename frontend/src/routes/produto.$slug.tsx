@@ -5,6 +5,7 @@ import { useCart } from "@/contexts/cart-context";
 import { formatCurrency } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { getProductBySlug, getProducts } from "@/services/productService";
+import { getShippingConfig, type ShippingConfigDto } from "@/services/shippingService";
 import { ProductCard } from "@/components/product-card";
 import type { Product, ProductSize } from "@/types/product";
 
@@ -50,6 +51,11 @@ export const Route = createFileRoute("/produto/$slug")({
   ) 
 });
 
+const DEFAULT_SHIPPING_CONFIG: ShippingConfigDto = {
+  freeShippingEnabled: true,
+  freeShippingMinCents: 19999,
+};
+
 const isPrata925Product = (product: Product): boolean => {
   const candidate = product as Product & { materialName?: string | null };
   const fields = [candidate.categoryName, candidate.materialName, candidate.material];
@@ -73,6 +79,23 @@ function ProductPage() {
   // 2. Inicia com 1 se tiver stock, 0 se estiver esgotado
   const [quantity, setQuantity] = useState(availableStock > 0 ? 1 : 0);
   const { addItem } = useCart();
+  const [shippingConfig, setShippingConfig] = useState<ShippingConfigDto>(DEFAULT_SHIPPING_CONFIG);
+
+  useEffect(() => {
+    let active = true;
+
+    getShippingConfig()
+      .then((config) => {
+        if (active) setShippingConfig(config);
+      })
+      .catch(() => {
+        if (active) setShippingConfig(DEFAULT_SHIPPING_CONFIG);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // 3. Atualiza a quantidade limite ao trocar de tamanho
   useEffect(() => {
@@ -154,7 +177,11 @@ function ProductPage() {
             <div className="mt-8 grid gap-4 border-t pt-7 text-xs sm:grid-cols-2">
               <div className="flex items-center gap-3">
                 <Truck className="size-5 text-gold" />
-                <span>Frete grátis acima de R$ 399</span>
+                <span>
+                  {shippingConfig.freeShippingEnabled
+                    ? `Frete grátis acima de ${formatCurrency(shippingConfig.freeShippingMinCents / 100)}`
+                    : "Frete calculado no checkout"}
+                </span>
               </div>
               {showPrata925Guarantee && (
                 <div className="flex items-center gap-3">

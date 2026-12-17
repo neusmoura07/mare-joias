@@ -10,6 +10,8 @@ import {
   createShippingCity,
   deactivateShippingCity,
   getAdminShippingCities,
+  getShippingConfig,
+  updateAdminShippingConfig,
   updateShippingCity,
   type ShippingCityDto,
 } from "@/services/shippingService";
@@ -47,6 +49,8 @@ const sortByCityName = (cities: ShippingCityDto[]): ShippingCityDto[] =>
 
 const normalizeState = (value: string): string => value.trim().toUpperCase();
 
+const DEFAULT_SHIPPING_CONFIG = { freeShippingEnabled: true, freeShippingMinCents: 19999 };
+
 const isValidState = (value: string): boolean => /^[A-Z]{2}$/.test(value);
 
 function AdminFrete() {
@@ -66,6 +70,15 @@ function AdminFrete() {
   const [editState, setEditState] = useState("");
   const [editFee, setEditFee] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
+
+  const [configLoading, setConfigLoading] = useState(true);
+  const [freeShippingEnabled, setFreeShippingEnabled] = useState(
+    DEFAULT_SHIPPING_CONFIG.freeShippingEnabled
+  );
+  const [freeShippingMin, setFreeShippingMin] = useState(
+    feeToInputValue(DEFAULT_SHIPPING_CONFIG.freeShippingMinCents)
+  );
+  const [savingConfig, setSavingConfig] = useState(false);
 
   const requireToken = (): string | null => {
     const token = getStoredToken();
@@ -88,6 +101,7 @@ function AdminFrete() {
         if (!cancelled) {
           setError("Sua sessão expirou. Faça login novamente para gerir o frete.");
           setLoading(false);
+          setConfigLoading(false);
         }
         return;
       }
@@ -102,6 +116,21 @@ function AdminFrete() {
       } finally {
         if (!cancelled) setLoading(false);
       }
+
+      try {
+        const config = await getShippingConfig().catch(() => DEFAULT_SHIPPING_CONFIG);
+        if (!cancelled) {
+          setFreeShippingEnabled(config.freeShippingEnabled);
+          setFreeShippingMin(feeToInputValue(config.freeShippingMinCents));
+        }
+      } catch {
+        if (!cancelled) {
+          setFreeShippingEnabled(DEFAULT_SHIPPING_CONFIG.freeShippingEnabled);
+          setFreeShippingMin(feeToInputValue(DEFAULT_SHIPPING_CONFIG.freeShippingMinCents));
+        }
+      } finally {
+        if (!cancelled) setConfigLoading(false);
+      }
     };
 
     void load();
@@ -110,6 +139,39 @@ function AdminFrete() {
       cancelled = true;
     };
   }, []);
+
+  const handleSaveConfig = async () => {
+    setError(null);
+    setFeedback(null);
+
+    const token = requireToken();
+    if (!token) return;
+
+    const freeShippingMinCents = parseFeeToCents(freeShippingMin);
+
+    if (freeShippingMinCents === null) {
+      setError("Informe um valor mínimo válido em reais (ex.: 199,99).");
+      return;
+    }
+
+    setSavingConfig(true);
+
+    try {
+      const updated = await updateAdminShippingConfig(
+        { freeShippingEnabled, freeShippingMinCents },
+        token
+      );
+      const saved = updated ?? { freeShippingEnabled, freeShippingMinCents };
+
+      setFreeShippingEnabled(saved.freeShippingEnabled);
+      setFreeShippingMin(feeToInputValue(saved.freeShippingMinCents));
+      setFeedback("Configuração de frete grátis salva com sucesso.");
+    } catch (err) {
+      setError(errorMessage(err, "Não foi possível salvar a configuração de frete grátis."));
+    } finally {
+      setSavingConfig(false);
+    }
+  };
 
   const handleCreate = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -249,7 +311,7 @@ function AdminFrete() {
     }
   };
 
-  const isBusy = creating || savingEdit || busyId !== null;
+  const isBusy = creating || savingEdit || busyId !== null || savingConfig;
 
   return (
     <div className="p-8">
@@ -283,6 +345,64 @@ function AdminFrete() {
           {feedback}
         </div>
       )}
+
+      <section className="mb-8 rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
+        <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold text-slate-800">
+          <Truck className="size-4 text-yellow-600" /> Frete grátis
+        </h2>
+
+        {configLoading ? (
+          <p className="text-sm font-medium text-slate-500">
+            A carregar configuração de frete grátis...
+          </p>
+        ) : (
+          <div className="grid gap-4 sm:grid-cols-3 sm:items-end">
+            <div className="flex items-center gap-3 sm:col-span-1">
+              <input
+                id="frete-gratis-ativo"
+                type="checkbox"
+                checked={freeShippingEnabled}
+                onChange={(event) => setFreeShippingEnabled(event.target.checked)}
+                className="size-4 rounded border-slate-300"
+              />
+              <label htmlFor="frete-gratis-ativo" className="text-sm font-medium text-slate-700">
+                Ativar frete grátis automático
+              </label>
+            </div>
+
+            <div>
+              <label htmlFor="frete-gratis-minimo" className="block text-sm font-medium text-slate-700">
+                Valor mínimo (R$)
+              </label>
+              <input
+                id="frete-gratis-minimo"
+                type="text"
+                inputMode="decimal"
+                value={freeShippingMin}
+                onChange={(event) => setFreeShippingMin(event.target.value)}
+                placeholder="199,99"
+                className="mt-1 block w-full rounded-md border border-slate-300 p-2"
+              />
+            </div>
+
+            <div>
+              <button
+                type="button"
+                onClick={() => void handleSaveConfig()}
+                disabled={isBusy}
+                className="inline-flex items-center gap-2 rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-slate-800 disabled:opacity-50"
+              >
+                Salvar frete grátis
+              </button>
+            </div>
+
+            <p className="text-xs text-slate-500 sm:col-span-3">
+              Quando ativo, o frete é grátis para pedidos com subtotal acima de{" "}
+              {formatCurrency((parseFeeToCents(freeShippingMin) ?? 0) / 100)}.
+            </p>
+          </div>
+        )}
+      </section>
 
       <section className="mb-8 rounded-lg border border-slate-200 bg-white p-5 shadow-sm">
         <h2 className="mb-4 flex items-center gap-2 text-lg font-semibold text-slate-800">
@@ -484,7 +604,7 @@ function AdminFrete() {
         )}
       </section>
 
-      <LoadingOverlay show={loading || isBusy} />
+      <LoadingOverlay show={loading || configLoading || isBusy} />
     </div>
   );
 }

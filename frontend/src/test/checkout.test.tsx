@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { TOKEN_STORAGE_KEY } from "@/lib/auth";
 import { Route as CheckoutRoute } from "@/routes/checkout";
 import type { AddressDto } from "@/services/api";
-import type { ShippingQuoteDto } from "@/services/shippingService";
+import type { ShippingConfigDto, ShippingQuoteDto } from "@/services/shippingService";
 
 const { checkoutItems, clearCartMock } = vi.hoisted(() => ({
   checkoutItems: [
@@ -114,6 +114,7 @@ const CHECKOUT_FAILURE = "Falha na comunicação com o Mercado Pago.";
 
 type ApiScenario = {
   addresses?: AddressDto[];
+  shippingConfig?: ShippingConfigDto;
   onCreateAddress?: () => Response | Promise<Response>;
   onCheckout?: () => Response | Promise<Response>;
   onQuote?: () => Response | Promise<Response>;
@@ -130,6 +131,7 @@ const quoteFor = (zipCode: string): ShippingQuoteDto => ({
 
 const mockApi = ({
   addresses = [],
+  shippingConfig = { freeShippingEnabled: true, freeShippingMinCents: 19999 },
   onCreateAddress,
   onCheckout,
   onQuote,
@@ -137,6 +139,10 @@ const mockApi = ({
   fetchMock.mockImplementation((input: unknown, init?: RequestInit) => {
     const url = String(input);
     const method = init?.method ?? "GET";
+
+    if (url.endsWith("/shipping/config") && method === "GET") {
+      return Promise.resolve(jsonResponse(shippingConfig));
+    }
 
     if (url.endsWith("/customers/me/addresses") && method === "GET") {
       return Promise.resolve(jsonResponse(addresses));
@@ -296,6 +302,41 @@ describe("CheckoutPage — endereços de entrega", () => {
     expect(screen.getByText("R$ 7,00")).toBeInTheDocument();
     expect(screen.getByText("R$ 107,00")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Ir para o pagamento/ })).toBeEnabled();
+    expect(
+      await screen.findByText(/Frete grátis acima de R\$ 199,99\. Faltam R\$ 99,99\./)
+    ).toBeInTheDocument();
+  });
+
+  it("aplica frete grátis no total quando o subtotal supera o mínimo configurado", async () => {
+    storeValidSession();
+    mockApi({
+      addresses: [address("addr-1", "57000-000", "Rua das Conchas, 10")],
+      shippingConfig: { freeShippingEnabled: true, freeShippingMinCents: 5000 },
+    });
+
+    render(createElement(CheckoutPage));
+
+    expect(await screen.findByText("Entrega em Maceió - AL")).toBeInTheDocument();
+    expect(await screen.findByText("Grátis")).toBeInTheDocument();
+    expect(screen.getByText("Você ganhou frete grátis!")).toBeInTheDocument();
+    expect(screen.getAllByText("R$ 100,00").length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByText("R$ 107,00")).not.toBeInTheDocument();
+  });
+
+  it("exibe dinamicamente o valor configurado e quanto falta para frete grátis", async () => {
+    storeValidSession();
+    mockApi({
+      addresses: [address("addr-1", "57000-000", "Rua das Conchas, 10")],
+      shippingConfig: { freeShippingEnabled: true, freeShippingMinCents: 15000 },
+    });
+
+    render(createElement(CheckoutPage));
+
+    expect(
+      await screen.findByText(/Frete grátis acima de R\$ 150,00\. Faltam R\$ 50,00\./)
+    ).toBeInTheDocument();
+    expect(await screen.findByText("R$ 7,00")).toBeInTheDocument();
+    expect(screen.getByText("R$ 107,00")).toBeInTheDocument();
   });
 
   it("alerta e desabilita o envio quando o CEP está fora da área de entrega", async () => {
