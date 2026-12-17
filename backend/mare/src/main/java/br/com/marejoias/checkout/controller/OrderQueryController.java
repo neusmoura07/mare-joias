@@ -1,5 +1,6 @@
 package br.com.marejoias.checkout.controller;
 
+import br.com.marejoias.checkout.controller.dto.AdminOrderDTO;
 import br.com.marejoias.checkout.controller.dto.OrderHistoryDTO;
 import br.com.marejoias.checkout.controller.dto.OrderStatusUpdateDTO;
 import br.com.marejoias.checkout.service.OrderQueryService;
@@ -42,7 +43,7 @@ public class OrderQueryController {
 
     @GetMapping("/api/v1/admin/orders")
     @PreAuthorize("hasRole('ADMIN')")
-    public ResponseEntity<List<OrderHistoryDTO>> getAllOrdersAdmin() {
+    public ResponseEntity<List<AdminOrderDTO>> getAllOrdersAdmin() {
         return ResponseEntity.ok(orderQueryService.getAllOrdersAdmin());
     }
 }

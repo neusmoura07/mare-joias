@@ -135,7 +135,7 @@ public class CheckoutService {
                 .status(OrderStatus.PENDING)
                 .totalAmountCents(totalAmountCents)
                 .shippingFeeCents(shippingFeeCents)
-                .shippingAddress(address.getStreet())
+                .shippingAddress(buildShippingAddress(address))
                 .couponCode(appliedCouponCode)
                 .discountCents(discountCents)
                 .build();
@@ -155,5 +155,20 @@ public class CheckoutService {
         }
 
         return new CheckoutResponseDTO(savedOrder.getId(), paymentUrl);
+    }
+
+    /**
+     * Inclui o CEP no snapshot do endereço de entrega quando ainda não consta
+     * no texto da rua, para que o admin tenha o endereço completo no pedido.
+     */
+    private String buildShippingAddress(Address address) {
+        String street = address.getStreet() != null ? address.getStreet() : "";
+        String zipCode = address.getZipCode() != null ? address.getZipCode().trim() : "";
+
+        if (!zipCode.isEmpty() && !street.contains(zipCode)) {
+            return street.isEmpty() ? "CEP " + zipCode : street + " — CEP " + zipCode;
+        }
+
+        return address.getStreet();
     }
 }

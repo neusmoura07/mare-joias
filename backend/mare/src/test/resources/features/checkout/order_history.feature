@@ -19,3 +19,16 @@ Funcionalidade: Histórico e Gestão de Pedidos
     Quando eu enviar uma requisição PATCH para atualizar o status deste pedido para "SHIPPED"
     Então a API deve retornar o status HTTP 204
     E o status do pedido na base de dados deve ser atualizado para "SHIPPED"
+
+  Cenário: Administrador lista todos os pedidos com dados do cliente sem expor CPF
+    Dado que estou autenticado na API como um Administrador
+    E existe um pedido do cliente "Cliente Admin" com e-mail "cliente.admin@teste.com" para listagem administrativa
+    Quando eu listar todos os pedidos no painel administrativo
+    Então a API deve retornar o status HTTP 200
+    E a lista administrativa deve conter o cliente "Cliente Admin" com e-mail "cliente.admin@teste.com"
+    E a lista administrativa não deve expor CPF nem senha
+
+  Cenário: Cliente comum não pode listar todos os pedidos no painel administrativo
+    Dado que estou autenticado na API como o cliente "comum.admin@teste.com"
+    Quando eu tentar listar todos os pedidos no painel administrativo como cliente comum
+    Então a API deve retornar o status HTTP 403

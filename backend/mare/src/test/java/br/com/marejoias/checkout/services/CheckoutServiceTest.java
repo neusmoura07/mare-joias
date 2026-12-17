@@ -134,6 +134,7 @@ class CheckoutServiceTest {
         Order savedOrder = orderCaptor.getAllValues().get(0);
         assertEquals(700, savedOrder.getShippingFeeCents());
         assertEquals(30700, savedOrder.getTotalAmountCents());
+        assertEquals("Rua das Joias, 100 — CEP 57000-000", savedOrder.getShippingAddress());
 
         verify(paymentService, times(1)).createPaymentPreference(any(Order.class), anyList());
     }
@@ -571,5 +572,44 @@ class CheckoutServiceTest {
         verify(orderRepository, never()).save(any(Order.class));
         verify(orderItemRepository, never()).saveAll(any());
         verify(paymentService, never()).createPaymentPreference(any(), any());
+    }
+
+    @Test
+    @DisplayName("Não deve duplicar o CEP no shippingAddress quando ele já consta no texto do endereço")
+    void shouldNotDuplicateZipCodeInShippingAddressWhenAlreadyPresent() {
+        UUID addressId = UUID.randomUUID();
+        UUID sizeId = UUID.randomUUID();
+
+        User user = userWithId(UUID.randomUUID());
+        Address address = Address.builder()
+                .id(addressId)
+                .street("Rua das Joias, 100 - CEP 57000-000")
+                .zipCode("57000-000")
+                .user(user)
+                .build();
+
+        Product product = Product.builder().name("Anel").priceCents(10000).build();
+        ProductSize productSize = ProductSize.builder()
+                .id(sizeId).product(product).sizeName("18").stockQuantity(2).build();
+
+        CheckoutRequestDTO requestDto = new CheckoutRequestDTO(
+                addressId,
+                List.of(new CheckoutItemDTO(sizeId, 1))
+        );
+
+        when(userRepository.findByEmail(USER_EMAIL)).thenReturn(Optional.of(user));
+        when(addressRepository.findById(addressId)).thenReturn(Optional.of(address));
+        when(shippingService.calculateRequiredFeeCents(address.getZipCode())).thenReturn(700);
+        when(productSizeRepository.findByIdForUpdate(sizeId)).thenReturn(Optional.of(productSize));
+        when(shippingService.applyFreeShippingIfEligible(700, 10000)).thenReturn(700);
+        stubOrderIdOnSave();
+        when(paymentService.createPaymentPreference(any(Order.class), anyList())).thenReturn("https://mp");
+
+        checkoutService.processCheckout(USER_EMAIL, requestDto);
+
+        ArgumentCaptor<Order> orderCaptor = ArgumentCaptor.forClass(Order.class);
+        verify(orderRepository, atLeastOnce()).save(orderCaptor.capture());
+        assertEquals("Rua das Joias, 100 - CEP 57000-000",
+                orderCaptor.getAllValues().get(0).getShippingAddress());
     }
 }
