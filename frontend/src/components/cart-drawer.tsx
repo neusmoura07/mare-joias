@@ -61,7 +61,7 @@ export function CartDrawer() {
           <>
             <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
               {items.map((item) => (
-                <div key={`${item.product.id}-${item.size}`} className="flex gap-4 border-b pb-5">
+                <div key={`${item.product.id}-${item.sizeId}-${item.color ?? "sem-cor"}`} className="flex gap-4 border-b pb-5">
                   {/* ATUALIZADO: item.product.imageUrl */}
                   <img src={item.product.imageUrl} alt={item.product.name} width={112} height={112} className="size-28 object-cover bg-ivory rounded-md" />
                   
@@ -69,16 +69,19 @@ export function CartDrawer() {
                     <div className="flex justify-between gap-2">
                       <div>
                         <h3 className="font-serif text-xl leading-none">{item.product.name}</h3>
-                        <p className="mt-2 text-[11px] uppercase tracking-widest text-muted-foreground">Tamanho {item.size}</p>
+                        <p className="mt-2 text-[11px] uppercase tracking-widest text-muted-foreground">
+                          Tamanho {item.size}
+                          {item.color ? ` · Cor ${item.color}` : ""}
+                        </p>
                       </div>
-                      <Button variant="ghost" size="icon" aria-label={`Remover ${item.product.name}`} onClick={() => removeItem(item.product.id, item.size)}><Trash2 /></Button>
+                      <Button variant="ghost" size="icon" aria-label={`Remover ${item.product.name}`} onClick={() => removeItem(item.product.id, item.size, item.color)}><Trash2 /></Button>
                     </div>
                     
                     <div className="mt-auto flex items-center justify-between">
                       <div className="flex h-8 items-center border">
-                        <Button variant="ghost" size="icon" className="size-8" aria-label="Diminuir quantidade" onClick={() => updateQuantity(item.product.id, item.size, item.quantity - 1)}><Minus /></Button>
+                        <Button variant="ghost" size="icon" className="size-8" aria-label="Diminuir quantidade" onClick={() => updateQuantity(item.product.id, item.size, item.quantity - 1, item.color)}><Minus /></Button>
                         <span className="w-7 text-center text-xs">{item.quantity}</span>
-                        <Button variant="ghost" size="icon" className="size-8" aria-label="Aumentar quantidade" onClick={() => updateQuantity(item.product.id, item.size, item.quantity + 1)}><Plus /></Button>
+                        <Button variant="ghost" size="icon" className="size-8" aria-label="Aumentar quantidade" onClick={() => updateQuantity(item.product.id, item.size, item.quantity + 1, item.color)}><Plus /></Button>
                       </div>
                       {/* ATUALIZADO: priceCents / 100 na linha do item */}
                       <strong className="text-sm">{formatCurrency((item.product.priceCents / 100) * item.quantity)}</strong>

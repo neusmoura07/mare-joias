@@ -79,6 +79,23 @@ export async function getProductBySlug(slug: string): Promise<ProductDetailRespo
   }
 }
 
+export interface CreateProductSizePayload {
+  sizeName: string;
+  stockQuantity: number;
+  color?: string | null;
+}
+
+/** Cria uma variação (tamanho + cor/banho opcional) do produto (exclusivo ADMIN). */
+export async function createProductSize(
+  productId: string,
+  payload: CreateProductSizePayload
+): Promise<void> {
+  return httpPost<void>(`/products/${productId}/sizes`, payload, {
+    auth: true,
+    errorMessage: "Erro ao adicionar tamanho.",
+  });
+}
+
 /** Envia uma imagem para a galeria do produto (exclusivo ADMIN). */
 export async function uploadProductGalleryImage(
   productId: string,

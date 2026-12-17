@@ -6,14 +6,17 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Route as ProdutoRoute } from "@/routes/produto.$slug";
 import type { ProductDetail } from "@/types/product";
 
-const { getShippingConfigMock } = vi.hoisted(() => ({ getShippingConfigMock: vi.fn() }));
+const { getShippingConfigMock, addItemMock } = vi.hoisted(() => ({
+  getShippingConfigMock: vi.fn(),
+  addItemMock: vi.fn(),
+}));
 
 vi.mock("@/services/shippingService", () => ({
   getShippingConfig: getShippingConfigMock,
 }));
 
 vi.mock("@/contexts/cart-context", () => ({
-  useCart: () => ({ addItem: vi.fn() }),
+  useCart: () => ({ addItem: addItemMock }),
 }));
 
 vi.mock("@tanstack/react-router", async (importOriginal) => {
@@ -76,6 +79,7 @@ const renderProduct = (product: ProductDetail): void => {
 };
 
 beforeEach(() => {
+  addItemMock.mockReset();
   getShippingConfigMock.mockReset();
   getShippingConfigMock.mockResolvedValue({
     freeShippingEnabled: true,
@@ -260,5 +264,84 @@ describe("ProductPage — galeria de imagens", () => {
     expect(screen.queryByRole("button", { name: /Ver imagem/ })).toBeNull();
     expect(screen.queryByRole("button", { name: "Próxima imagem" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Imagem anterior" })).not.toBeInTheDocument();
+  });
+});
+
+describe("ProductPage — opções de cor / banho", () => {
+  it("exibe seletor de cor, filtra os tamanhos e envia sizeId + color corretos", async () => {
+    const user = userEvent.setup();
+    const product = makeProduct({
+      sizes: [
+        { id: "size-prata-16", sizeName: "16", stockQuantity: 2, color: "Prata" },
+        { id: "size-dourado-18", sizeName: "18", stockQuantity: 3, color: "Dourado" },
+      ],
+    });
+
+    renderProduct(product);
+
+    expect(await screen.findByText("Frete grátis acima de R$ 199,99")).toBeInTheDocument();
+
+    const prataButton = screen.getByRole("button", { name: "Prata" });
+    const douradoButton = screen.getByRole("button", { name: "Dourado" });
+
+    expect(prataButton).toHaveAttribute("aria-pressed", "true");
+    expect(douradoButton).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "16" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "18" })).toBeNull();
+
+    await user.click(douradoButton);
+
+    expect(douradoButton).toHaveAttribute("aria-pressed", "true");
+    expect(prataButton).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByRole("button", { name: "18" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "16" })).toBeNull();
+
+    await user.click(screen.getByRole("button", { name: "Adicionar ao carrinho" }));
+
+    expect(addItemMock).toHaveBeenCalledWith(
+      product,
+      "18",
+      "size-dourado-18",
+      1,
+      "Dourado"
+    );
+  });
+
+  it("usa o estoque independente da combinação cor + tamanho", async () => {
+    const user = userEvent.setup();
+    const product = makeProduct({
+      sizes: [
+        { id: "size-prata-16", sizeName: "16", stockQuantity: 0, color: "Prata" },
+        { id: "size-dourado-16", sizeName: "16", stockQuantity: 4, color: "Dourado" },
+      ],
+    });
+
+    renderProduct(product);
+
+    expect(await screen.findByText("Frete grátis acima de R$ 199,99")).toBeInTheDocument();
+
+    expect(screen.getByRole("button", { name: "Esgotado" })).toBeDisabled();
+
+    await user.click(screen.getByRole("button", { name: "Dourado" }));
+
+    const addButton = screen.getByRole("button", { name: "Adicionar ao carrinho" });
+    expect(addButton).toBeEnabled();
+
+    await user.click(addButton);
+
+    expect(addItemMock).toHaveBeenCalledWith(
+      product,
+      "16",
+      "size-dourado-16",
+      1,
+      "Dourado"
+    );
+  });
+
+  it("não exibe seletor de cor para produtos sem cores cadastradas", async () => {
+    renderProduct(makeProduct());
+
+    expect(await screen.findByText("Frete grátis acima de R$ 199,99")).toBeInTheDocument();
+    expect(screen.queryByRole("group", { name: "Escolha a cor" })).toBeNull();
   });
 });

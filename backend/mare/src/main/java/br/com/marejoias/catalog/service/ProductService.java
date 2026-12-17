@@ -150,9 +150,12 @@ public class ProductService {
         Product product = productRepository.findById(productId)
                 .orElseThrow(() -> new EntityNotFoundException("Produto não encontrado"));
 
+        String color = (dto.color() == null || dto.color().isBlank()) ? null : dto.color().trim();
+
         ProductSize size = ProductSize.builder()
                 .product(product)
                 .sizeName(dto.sizeName())
+                .color(color)
                 .stockQuantity(dto.stockQuantity())
                 .build();
 
@@ -300,7 +303,8 @@ public class ProductService {
 
     private ProductDetailDTO buildProductDetailDTO(Product product) {
         List<ProductSizeDTO> sizes = productSizeRepository.findByProductId(product.getId()).stream()
-                .map(size -> new ProductSizeDTO(size.getId(), size.getSizeName(), size.getStockQuantity()))
+                .map(size -> new ProductSizeDTO(
+                        size.getId(), size.getSizeName(), size.getStockQuantity(), size.getColor()))
                 .toList();
 
         List<ProductImageDTO> images = productImageRepository.findByProductIdOrderByDisplayOrderAsc(product.getId()).stream()

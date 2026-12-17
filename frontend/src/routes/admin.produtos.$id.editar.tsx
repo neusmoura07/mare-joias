@@ -371,7 +371,7 @@ function EditarProdutoAdmin() {
         <FormSection
           number={3}
           title="Preço, SKU & Tamanhos"
-          description="Valor de venda e grelha de tamanhos com estoque por variante."
+          description="Valor de venda e grelha de tamanhos, cores/banhos e estoque por variante."
           icon={Sparkles}
         >
           <div className="max-w-xs">

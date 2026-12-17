@@ -66,6 +66,7 @@ public class OrderQueryService {
                 item.getProductNameSnapshot(),
                 item.getUnitPriceCentsSnapshot(),
                 item.getSize(),
+                item.getColor(),
                 item.getQuantity()
         );
     }

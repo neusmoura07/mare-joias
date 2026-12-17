@@ -301,8 +301,49 @@ public class PaymentServiceTest {
         assertEquals(7, productSize.getStockQuantity());
         verify(productSizeRepository, times(1))
                 .findByProductIdAndSizeNameForUpdate(productId, "18");
+        verify(productSizeRepository, never())
+                .findByProductIdAndSizeNameAndColorForUpdate(any(), any(), any());
         verify(productSizeRepository, times(1)).save(productSize);
         verify(orderRepository, times(1)).save(order);
+    }
+
+    @Test
+    void shouldRestoreStockByColorWhenOrderItemHasColorSnapshot() {
+        UUID orderId = UUID.randomUUID();
+        UUID productId = UUID.randomUUID();
+        Order order = order(orderId, OrderStatus.PENDING);
+        OrderItem item = OrderItem.builder()
+                .order(order)
+                .product(Product.builder().id(productId).build())
+                .size("18")
+                .color("Dourado")
+                .quantity(2)
+                .productNameSnapshot("Anel")
+                .unitPriceCentsSnapshot(5000)
+                .build();
+        ProductSize productSize = ProductSize.builder()
+                .id(UUID.randomUUID())
+                .product(Product.builder().id(productId).build())
+                .sizeName("18")
+                .color("Dourado")
+                .stockQuantity(5)
+                .build();
+
+        when(mercadoPagoPaymentService.getPaymentDetails(PAYMENT_ID)).thenReturn(details(orderId, "refunded"));
+        when(orderRepository.findById(orderId)).thenReturn(Optional.of(order));
+        when(orderItemRepository.findByOrderId(orderId)).thenReturn(List.of(item));
+        when(productSizeRepository.findByProductIdAndSizeNameAndColorForUpdate(productId, "18", "Dourado"))
+                .thenReturn(Optional.of(productSize));
+
+        paymentService.processWebhook(SIGNATURE, REQUEST_ID, DATA_ID, "payment");
+
+        assertEquals(OrderStatus.CANCELLED, order.getStatus());
+        assertEquals(7, productSize.getStockQuantity());
+        verify(productSizeRepository, times(1))
+                .findByProductIdAndSizeNameAndColorForUpdate(productId, "18", "Dourado");
+        verify(productSizeRepository, never())
+                .findByProductIdAndSizeNameForUpdate(any(), any());
+        verify(productSizeRepository, times(1)).save(productSize);
     }
 
     @Test

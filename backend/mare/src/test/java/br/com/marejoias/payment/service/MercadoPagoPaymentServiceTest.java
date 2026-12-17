@@ -135,6 +135,45 @@ class MercadoPagoPaymentServiceTest {
     }
 
     @Test
+    @DisplayName("Deve incluir a cor no título do item quando o OrderItem possuir color")
+    void shouldIncludeColorInItemTitleWhenPresent() {
+        Order order = order();
+        Preference preference = mock(Preference.class);
+        when(preference.getId()).thenReturn("pref-123");
+        when(preference.getInitPoint()).thenReturn(PREFERENCE_URL);
+        service.preference = preference;
+
+        List<OrderItem> coloredItems = List.of(OrderItem.builder()
+                .id(UUID.randomUUID())
+                .productNameSnapshot("Anel de Prata")
+                .size("18")
+                .color("Dourado")
+                .quantity(2)
+                .unitPriceCentsSnapshot(5000)
+                .build());
+
+        service.createPaymentPreference(order, coloredItems);
+
+        assertEquals("Anel de Prata (Cor: Dourado) (Tam: 18)",
+                service.lastPreferenceRequest.getItems().get(0).getTitle());
+    }
+
+    @Test
+    @DisplayName("Não deve incluir cor no título do item quando o OrderItem não possuir color")
+    void shouldNotIncludeColorInItemTitleWhenAbsent() {
+        Order order = order();
+        Preference preference = mock(Preference.class);
+        when(preference.getId()).thenReturn("pref-123");
+        when(preference.getInitPoint()).thenReturn(PREFERENCE_URL);
+        service.preference = preference;
+
+        service.createPaymentPreference(order, items());
+
+        assertEquals("Anel de Prata (Tam: 18)",
+                service.lastPreferenceRequest.getItems().get(0).getTitle());
+    }
+
+    @Test
     @DisplayName("Não deve adicionar o item Frete quando shippingFeeCents for zero ou nulo")
     void shouldNotAddFreightItemWhenShippingFeeIsNotPositive() {
         Order order = order();

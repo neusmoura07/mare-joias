@@ -25,6 +25,9 @@ public class ProductSize {
     @Column(name = "size_name", nullable = false, length = 10)
     private String sizeName;
 
+    @Column(name = "color", length = 50)
+    private String color;
+
     @Column(name = "stock_quantity", nullable = false)
     private Integer stockQuantity;
 }

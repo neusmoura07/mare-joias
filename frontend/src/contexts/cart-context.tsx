@@ -6,16 +6,36 @@ export interface CartItem {
   size: string;
   sizeId: string;
   quantity: number;
+  color?: string | null;
 }
+
+const normalizeColor = (color?: string | null): string | null => {
+  const trimmed = color?.trim();
+  return trimmed ? trimmed : null;
+};
+
+const sameColor = (a?: string | null, b?: string | null): boolean =>
+  normalizeColor(a) === normalizeColor(b);
 
 interface CartContextValue {
   items: CartItem[];
   isOpen: boolean;
   itemCount: number;
   subtotal: number;
-  addItem: (product: Product, size: string, sizeId: string, quantity?: number) => void;
-  removeItem: (productId: string, size: string) => void;
-  updateQuantity: (productId: string, size: string, quantity: number) => void;
+  addItem: (
+    product: Product,
+    size: string,
+    sizeId: string,
+    quantity?: number,
+    color?: string | null
+  ) => void;
+  removeItem: (productId: string, size: string, color?: string | null) => void;
+  updateQuantity: (
+    productId: string,
+    size: string,
+    quantity: number,
+    color?: string | null
+  ) => void;
   clearCart: () => void;
   setIsOpen: (open: boolean) => void;
 }
@@ -38,26 +58,53 @@ export function CartProvider({ children }: { children: ReactNode }) {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
   }, [items]);
 
-  const addItem = (product: Product, size: string, sizeId: string, quantity = 1) => {
+  const addItem = (
+    product: Product,
+    size: string,
+    sizeId: string,
+    quantity = 1,
+    color?: string | null
+  ) => {
+    const normalizedColor = normalizeColor(color);
+
     setItems((current) => {
-      const match = current.find((item) => item.product.id === product.id && item.sizeId === sizeId);
+      const match = current.find(
+        (item) =>
+          item.product.id === product.id &&
+          item.sizeId === sizeId &&
+          sameColor(item.color, normalizedColor)
+      );
       if (match) {
         return current.map((item) =>
           item === match ? { ...item, quantity: item.quantity + quantity } : item
         );
       }
-      return [...current, { product, size, sizeId, quantity }];
+      return [...current, { product, size, sizeId, quantity, color: normalizedColor }];
     });
     setIsOpen(true);
   };
 
-  const removeItem = (productId: string, size: string) =>
-    setItems((current) => current.filter((item) => !(item.product.id === productId && item.size === size)));
+  const removeItem = (productId: string, size: string, color?: string | null) =>
+    setItems((current) =>
+      current.filter(
+        (item) =>
+          !(
+            item.product.id === productId &&
+            item.size === size &&
+            sameColor(item.color, color)
+          )
+      )
+    );
 
-  const updateQuantity = (productId: string, size: string, quantity: number) =>
+  const updateQuantity = (
+    productId: string,
+    size: string,
+    quantity: number,
+    color?: string | null
+  ) =>
     setItems((current) =>
       current.map((item) =>
-        item.product.id === productId && item.size === size
+        item.product.id === productId && item.size === size && sameColor(item.color, color)
           ? { ...item, quantity: Math.max(1, quantity) }
           : item
       )

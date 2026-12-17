@@ -7,6 +7,7 @@ import br.com.marejoias.checkout.controller.dto.CheckoutItemDTO;
 import br.com.marejoias.checkout.controller.dto.CheckoutRequestDTO;
 import br.com.marejoias.checkout.controller.dto.CheckoutResponseDTO;
 import br.com.marejoias.checkout.domain.entity.Order;
+import br.com.marejoias.checkout.domain.entity.OrderItem;
 import br.com.marejoias.checkout.repository.OrderItemRepository;
 import br.com.marejoias.checkout.repository.OrderRepository;
 import br.com.marejoias.checkout.service.CheckoutService;
@@ -131,6 +132,44 @@ class CheckoutServiceTest {
         assertEquals(30700, savedOrder.getTotalAmountCents());
 
         verify(paymentService, times(1)).createPaymentPreference(any(Order.class), anyList());
+    }
+
+    @Test
+    @DisplayName("Deve gravar o snapshot da cor da variação no OrderItem durante o checkout")
+    void shouldSnapshotProductSizeColorInOrderItem() {
+        UUID addressId = UUID.randomUUID();
+        UUID sizeId = UUID.randomUUID();
+
+        User user = userWithId(UUID.randomUUID());
+        Address address = addressOwnedBy(user);
+
+        Product product = Product.builder().name("Anel Dourado").priceCents(12000).build();
+        ProductSize productSize = ProductSize.builder()
+                .id(sizeId).product(product).sizeName("18").color("Dourado").stockQuantity(5).build();
+
+        CheckoutRequestDTO requestDto = new CheckoutRequestDTO(
+                addressId,
+                List.of(new CheckoutItemDTO(sizeId, 1))
+        );
+
+        when(userRepository.findByEmail(USER_EMAIL)).thenReturn(Optional.of(user));
+        when(addressRepository.findById(addressId)).thenReturn(Optional.of(address));
+        when(productSizeRepository.findByIdForUpdate(sizeId)).thenReturn(Optional.of(productSize));
+        when(shippingService.calculateRequiredFeeCents(address.getZipCode())).thenReturn(0);
+        when(shippingService.applyFreeShippingIfEligible(0, 12000)).thenReturn(0);
+        stubOrderIdOnSave();
+        when(paymentService.createPaymentPreference(any(Order.class), anyList())).thenReturn("https://mp");
+
+        checkoutService.processCheckout(USER_EMAIL, requestDto);
+
+        @SuppressWarnings("unchecked")
+        ArgumentCaptor<List<OrderItem>> itemsCaptor = ArgumentCaptor.forClass(List.class);
+        verify(orderItemRepository, times(1)).saveAll(itemsCaptor.capture());
+
+        List<OrderItem> savedItems = itemsCaptor.getValue();
+        assertEquals(1, savedItems.size());
+        assertEquals("Dourado", savedItems.get(0).getColor());
+        assertEquals("18", savedItems.get(0).getSize());
     }
 
     @Test

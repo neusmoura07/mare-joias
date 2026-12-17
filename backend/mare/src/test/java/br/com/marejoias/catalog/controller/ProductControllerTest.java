@@ -1,6 +1,8 @@
 package br.com.marejoias.catalog.controller;
 
 import br.com.marejoias.catalog.controller.dto.ProductDetailDTO;
+import br.com.marejoias.catalog.controller.dto.ProductSizeCreateDTO;
+import br.com.marejoias.catalog.controller.dto.ProductSizeDTO;
 import br.com.marejoias.catalog.domain.entity.Category;
 import br.com.marejoias.catalog.domain.entity.Product;
 import br.com.marejoias.catalog.service.ProductService;
@@ -8,6 +10,7 @@ import br.com.marejoias.identity.repository.UserRepository;
 import br.com.marejoias.identity.service.TokenService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -22,9 +25,12 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.util.List;
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
@@ -132,7 +138,7 @@ class ProductControllerTest {
                 UUID.randomUUID(),
                 "Anéis",
                 "aneis",
-                List.of()
+                List.of(new ProductSizeDTO(UUID.randomUUID(), "18", 5, "Dourado"))
         );
 
         when(productService.getProductDetailBySlug("anel-solitario")).thenReturn(detalhe);
@@ -142,7 +148,30 @@ class ProductControllerTest {
                 .andExpect(jsonPath("$.name").value("Anel Solitário"))
                 .andExpect(jsonPath("$.material").value("ouro"))
                 .andExpect(jsonPath("$.materialId").value(materialId.toString()))
-                .andExpect(jsonPath("$.categorySlug").value("aneis"));
+                .andExpect(jsonPath("$.categorySlug").value("aneis"))
+                .andExpect(jsonPath("$.sizes[0].color").value("Dourado"));
+    }
+
+    @Test
+    @DisplayName("Deve permitir que um ADMIN crie uma variação com cor e sanitizar cor em branco")
+    @WithMockUser(roles = "ADMIN")
+    void shouldAllowAdminToCreateProductSizeWithColor() throws Exception {
+        UUID productId = UUID.randomUUID();
+
+        mockMvc.perform(post("/api/v1/products/{productId}/sizes", productId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sizeName\":\"18\",\"stockQuantity\":3,\"color\":\"Dourado\"}"))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/api/v1/products/{productId}/sizes", productId)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"sizeName\":\"20\",\"stockQuantity\":1,\"color\":\"   \"}"))
+                .andExpect(status().isCreated());
+
+        ArgumentCaptor<ProductSizeCreateDTO> captor = ArgumentCaptor.forClass(ProductSizeCreateDTO.class);
+        verify(productService, org.mockito.Mockito.times(2)).createProductSize(eq(productId), captor.capture());
+        assertEquals("Dourado", captor.getAllValues().get(0).color());
+        assertNull(captor.getAllValues().get(1).color());
     }
 
     @Test

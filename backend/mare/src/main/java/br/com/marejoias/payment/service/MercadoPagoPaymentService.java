@@ -64,9 +64,11 @@ public class MercadoPagoPaymentService {
             BigDecimal precoUnitario = new BigDecimal(item.getUnitPriceCentsSnapshot())
                     .divide(new BigDecimal(100));
 
+            String title = buildItemTitle(item);
+
             return PreferenceItemRequest.builder()
                     .id(item.getId().toString())
-                    .title(item.getProductNameSnapshot() + " (Tam: " + item.getSize() + ")")
+                    .title(title)
                     .quantity(item.getQuantity())
                     .unitPrice(precoUnitario)
                     .currencyId("BRL")
@@ -122,6 +124,12 @@ public class MercadoPagoPaymentService {
                     order.getId(), e);
             throw new IllegalStateException(PAYMENT_UNAVAILABLE_MESSAGE, e);
         }
+    }
+
+    private String buildItemTitle(OrderItem item) {
+        String color = item.getColor();
+        String colorSuffix = (color != null && !color.isBlank()) ? " (Cor: " + color.trim() + ")" : "";
+        return item.getProductNameSnapshot() + colorSuffix + " (Tam: " + item.getSize() + ")";
     }
 
     /**

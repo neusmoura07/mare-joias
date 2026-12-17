@@ -6,9 +6,10 @@ import { getStoredToken } from '@/lib/auth'
 import { LoadingOverlay } from '@/components/ui/spinner'
 import { getCategories, type CategoryDto } from '@/services/categoryService'
 import { getMaterials, type MaterialDto } from '@/services/materialService'
-import { uploadProductGalleryImage } from '@/services/productService'
+import { createProductSize, uploadProductGalleryImage } from '@/services/productService'
 
 const MAX_GALLERY_IMAGES = 6
+const QUICK_COLORS = ['Prata', 'Dourado', 'Rosé']
 
 export const Route = createFileRoute('/admin/produtos/novo')({
   component: NovoProdutoAdmin,
@@ -72,6 +73,9 @@ function NovoProdutoAdmin() {
   const [selectedImages, setSelectedImages] = useState<File[]>([])
   const [imagesError, setImagesError] = useState('')
   const imagesInputRef = useRef<HTMLInputElement | null>(null)
+  const [initialSizeName, setInitialSizeName] = useState('')
+  const [initialSizeColor, setInitialSizeColor] = useState('')
+  const [initialSizeStock, setInitialSizeStock] = useState(0)
 
   const previewUrls = useMemo(
     () =>
@@ -195,6 +199,22 @@ function NovoProdutoAdmin() {
       })
 
       const token = getStoredToken()
+
+      if (initialSizeName.trim()) {
+        try {
+          await createProductSize(produtoCriado.id, {
+            sizeName: initialSizeName.trim(),
+            stockQuantity: initialSizeStock,
+            color: initialSizeColor.trim() || null,
+          })
+        } catch (variationError) {
+          const message =
+            variationError instanceof Error
+              ? variationError.message
+              : 'Erro ao criar a variação inicial.'
+          alert(`Joia criada, mas ocorreu um erro ao criar a variação inicial: ${message}`)
+        }
+      }
 
       if (selectedImages.length > 0) {
         setUploadingImages(true)
@@ -422,6 +442,87 @@ function NovoProdutoAdmin() {
                 onChange={handleChange}
                 className="mt-1 block w-full rounded-md border-gray-300 shadow-sm border p-2"
               />
+            </div>
+          </div>
+
+          <div className="rounded-md border border-slate-200 bg-slate-50 p-4">
+            <p className="text-sm font-medium text-slate-700">Variação inicial (opcional)</p>
+            <p className="mt-1 text-xs text-slate-500">
+              Defina o primeiro tamanho e, se aplicável, a cor/banho. Poderá adicionar mais
+              variações no ecrã de edição.
+            </p>
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              <div>
+                <label
+                  htmlFor="produto-variacao-tamanho"
+                  className="block text-xs font-medium text-gray-600"
+                >
+                  Tamanho
+                </label>
+                <input
+                  id="produto-variacao-tamanho"
+                  type="text"
+                  placeholder="Ex: 14, 16, Único..."
+                  value={initialSizeName}
+                  onChange={(e) => setInitialSizeName(e.target.value)}
+                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm border p-2 text-sm"
+                />
+              </div>
+              <div>
+                <label
+                  htmlFor="produto-variacao-cor"
+                  className="block text-xs font-medium text-gray-600"
+                >
+                  Cor / Banho (opcional)
+                </label>
+                <input
+                  id="produto-variacao-cor"
+                  type="text"
+                  list="produto-cores-banho-sugestoes"
+                  maxLength={50}
+                  placeholder="Ex: Prata, Dourado..."
+                  value={initialSizeColor}
+                  onChange={(e) => setInitialSizeColor(e.target.value)}
+                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm border p-2 text-sm"
+                />
+                <datalist id="produto-cores-banho-sugestoes">
+                  {QUICK_COLORS.map((color) => (
+                    <option key={color} value={color} />
+                  ))}
+                </datalist>
+                <div className="mt-1 flex flex-wrap gap-1">
+                  {QUICK_COLORS.map((color) => (
+                    <button
+                      key={color}
+                      type="button"
+                      onClick={() => setInitialSizeColor(color)}
+                      className={`rounded-full border px-2 py-0.5 text-[11px] transition-colors ${
+                        initialSizeColor.trim().toLowerCase() === color.toLowerCase()
+                          ? 'border-slate-900 bg-slate-900 text-white'
+                          : 'border-slate-300 bg-white text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      {color}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <label
+                  htmlFor="produto-variacao-estoque"
+                  className="block text-xs font-medium text-gray-600"
+                >
+                  Estoque da variação
+                </label>
+                <input
+                  id="produto-variacao-estoque"
+                  type="number"
+                  min="0"
+                  value={initialSizeStock}
+                  onChange={(e) => setInitialSizeStock(Number(e.target.value))}
+                  className="mt-1 block w-full rounded-md border-gray-300 shadow-sm border p-2 text-sm"
+                />
+              </div>
             </div>
           </div>
         </FormSection>

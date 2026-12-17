@@ -61,3 +61,14 @@ Funcionalidade: Gestão de Catálogo e Montra de Produtos
     Quando eu tentar desativar a categoria criada
     Então o sistema deve recusar a operação
     E retornar o status HTTP 403 Forbidden
+
+  Cenário: Administrador cadastra variação com cor e verifica a cor no detalhe do produto
+    Dado que estou autenticado na API como administrador do catálogo
+    E existe uma categoria cadastrada com nome "Anéis" e slug "aneis-cores"
+    Quando eu criar um produto via POST com nome "Anel Dourado", slug "anel-dourado" e sku "SKU-DOURADO"
+    Então o sistema deve retornar o status HTTP 201 Created
+    Quando eu adicionar a variação de tamanho "18" com estoque 3 e cor "Dourado" ao produto criado
+    Então o sistema deve retornar o status HTTP 201 Created
+    Quando eu consultar o detalhe público do produto criado
+    Então retornar o status HTTP 200 OK
+    E o detalhe do produto deve conter a variação "18" com cor "Dourado" e estoque 3

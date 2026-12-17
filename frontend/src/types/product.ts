@@ -3,6 +3,7 @@ export interface ProductSize {
   id: string;
   sizeName: string;
   stockQuantity: number;
+  color?: string | null;
 }
 
 // Mapeia o ProductSummaryDTO do Java (Usado no Catálogo/Página Inicial)

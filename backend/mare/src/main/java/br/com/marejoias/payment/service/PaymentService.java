@@ -228,9 +228,18 @@ public class PaymentService {
                 continue;
             }
 
-            ProductSize productSize = productSizeRepository
-                    .findByProductIdAndSizeNameForUpdate(item.getProduct().getId(), item.getSize())
-                    .orElseThrow(() -> new IllegalStateException("Tamanho de produto não encontrado para estorno"));
+            UUID productId = item.getProduct().getId();
+            String color = item.getColor();
+            ProductSize productSize;
+            if (color != null && !color.isBlank()) {
+                productSize = productSizeRepository
+                        .findByProductIdAndSizeNameAndColorForUpdate(productId, item.getSize(), color)
+                        .orElseThrow(() -> new IllegalStateException("Tamanho de produto não encontrado para estorno"));
+            } else {
+                productSize = productSizeRepository
+                        .findByProductIdAndSizeNameForUpdate(productId, item.getSize())
+                        .orElseThrow(() -> new IllegalStateException("Tamanho de produto não encontrado para estorno"));
+            }
 
             productSize.setStockQuantity(productSize.getStockQuantity() + item.getQuantity());
             productSizeRepository.save(productSize);

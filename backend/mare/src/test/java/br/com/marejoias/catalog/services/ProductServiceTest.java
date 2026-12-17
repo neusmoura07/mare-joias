@@ -3,6 +3,7 @@ package br.com.marejoias.catalog.services;
 import br.com.marejoias.catalog.controller.dto.ProductCreateDTO;
 import br.com.marejoias.catalog.controller.dto.ProductDetailDTO;
 import br.com.marejoias.catalog.controller.dto.ProductSizeCreateDTO;
+import br.com.marejoias.catalog.controller.dto.ProductSizeDTO;
 import br.com.marejoias.catalog.controller.dto.ProductUpdateDTO;
 import br.com.marejoias.catalog.controller.dto.StockUpdateDTO;
 import br.com.marejoias.catalog.domain.entity.Category;
@@ -138,7 +139,8 @@ class ProductServiceTest {
                 .category(categoria)
                 .isActive(true)
                 .build();
-        ProductSize tamanho = ProductSize.builder().id(UUID.randomUUID()).sizeName("18").stockQuantity(4).build();
+        ProductSize tamanho = ProductSize.builder()
+                .id(UUID.randomUUID()).sizeName("18").stockQuantity(4).color("Prata").build();
 
         when(productRepository.findBySlug("anel-solitario")).thenReturn(Optional.of(produto));
         when(productSizeRepository.findByProductId(productId)).thenReturn(List.of(tamanho));
@@ -149,6 +151,19 @@ class ProductServiceTest {
         assertEquals("aneis", result.categorySlug());
         assertEquals(1, result.sizes().size());
         assertEquals("18", result.sizes().get(0).sizeName());
+        assertEquals("Prata", result.sizes().get(0).color());
+    }
+
+    @Test
+    @DisplayName("Deve manter retrocompatibilidade do ProductSizeDTO de 3 argumentos com color nulo")
+    void shouldKeepThreeArgProductSizeDtoBackwardCompatible() {
+        UUID sizeId = UUID.randomUUID();
+        ProductSizeDTO dto = new ProductSizeDTO(sizeId, "18", 4);
+
+        assertEquals(sizeId, dto.id());
+        assertEquals("18", dto.sizeName());
+        assertEquals(4, dto.stockQuantity());
+        assertNull(dto.color());
     }
 
     @Test
@@ -342,6 +357,26 @@ class ProductServiceTest {
 
         assertEquals("16", result.getSizeName());
         assertEquals(8, result.getStockQuantity());
+        assertNull(result.getColor());
+    }
+
+    @Test
+    @DisplayName("Deve criar um novo tamanho com cor e sanitizar cor em branco para nulo")
+    void shouldCreateProductSizeWithColorAndNormalizeBlankColorToNull() {
+        UUID productId = UUID.randomUUID();
+        Product produto = Product.builder().id(productId).build();
+        ProductSizeCreateDTO dtoComCor = new ProductSizeCreateDTO("18", 3, "  Dourado  ");
+        ProductSizeCreateDTO dtoSemCor = new ProductSizeCreateDTO("20", 2, "   ");
+
+        when(productRepository.findById(productId)).thenReturn(Optional.of(produto));
+        when(productSizeRepository.save(any(ProductSize.class))).thenAnswer(invocation -> invocation.getArgument(0));
+
+        ProductSize comCor = productService.createProductSize(productId, dtoComCor);
+        ProductSize semCor = productService.createProductSize(productId, dtoSemCor);
+
+        assertEquals("Dourado", comCor.getColor());
+        assertNull(semCor.getColor());
+        assertNull(dtoSemCor.color());
     }
 
     @Test
