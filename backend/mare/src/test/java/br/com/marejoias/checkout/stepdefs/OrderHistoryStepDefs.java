@@ -18,10 +18,12 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import java.util.UUID;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 @SpringBootTest
@@ -120,6 +122,56 @@ public class OrderHistoryStepDefs {
     public void aListaNaoDeveConterNenhumPedidoDo(String email) throws Exception {
         String body = resultActions.andReturn().getResponse().getContentAsString();
         assertTrue(!body.contains("Endereco do Joao"));
+    }
+
+    @E("existe um pedido do cliente {string} com e-mail {string} para listagem administrativa")
+    public void existeUmPedidoDoClienteParaListagemAdministrativa(String nome, String email) {
+        User cliente = buscarOuCriarUsuario(email, Role.CUSTOMER);
+        cliente.setName(nome);
+        cliente.setCpf("12345678901");
+        cliente = userRepository.save(cliente);
+
+        orderRepository.save(Order.builder()
+                .user(cliente)
+                .status(OrderStatus.PAID)
+                .totalAmountCents(18900)
+                .shippingFeeCents(700)
+                .discountCents(1800)
+                .couponCode("BEMVINDO10")
+                .shippingAddress("Rua das Joias, 100 — CEP 57000-000")
+                .paymentGatewayId("MP-123456")
+                .build());
+    }
+
+    @Quando("eu listar todos os pedidos no painel administrativo")
+    public void euListarTodosOsPedidosNoPainelAdministrativo() throws Exception {
+        resultActions = mockMvc.perform(get("/api/v1/admin/orders")
+                .with(user(ADMIN_EMAIL).roles("ADMIN")));
+    }
+
+    @Quando("eu tentar listar todos os pedidos no painel administrativo como cliente comum")
+    public void euTentarListarTodosOsPedidosNoPainelAdministrativoComoClienteComum() throws Exception {
+        resultActions = mockMvc.perform(get("/api/v1/admin/orders")
+                .with(user(currentCustomerEmail).roles("CUSTOMER")));
+    }
+
+    @E("a lista administrativa deve conter o cliente {string} com e-mail {string}")
+    public void aListaAdministrativaDeveConterOClienteComEmail(String nome, String email) throws Exception {
+        resultActions.andExpect(jsonPath("$[0].customerName").value(nome))
+                .andExpect(jsonPath("$[0].customerEmail").value(email))
+                .andExpect(jsonPath("$[0].paymentGatewayId").value("MP-123456"))
+                .andExpect(jsonPath("$[0].couponCode").value("BEMVINDO10"))
+                .andExpect(jsonPath("$[0].discountCents").value(1800));
+    }
+
+    @E("a lista administrativa não deve expor CPF nem senha")
+    public void aListaAdministrativaNaoDeveExporCpfNemSenha() throws Exception {
+        String body = resultActions.andReturn().getResponse().getContentAsString();
+        assertFalse(body.contains("12345678901"));
+        assertFalse(body.contains("\"cpf\""));
+        assertFalse(body.contains("cpfHash"));
+        assertFalse(body.contains("password"));
+        assertFalse(body.contains("$2a$"));
     }
 
     // Nota: o step "Então o status do pedido na base de dados deve ser atualizado

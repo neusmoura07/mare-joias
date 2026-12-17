@@ -1,5 +1,6 @@
 package br.com.marejoias.checkout.service;
 
+import br.com.marejoias.checkout.controller.dto.AdminOrderDTO;
 import br.com.marejoias.checkout.controller.dto.OrderHistoryDTO;
 import br.com.marejoias.checkout.controller.dto.OrderItemHistoryDTO;
 import br.com.marejoias.checkout.controller.dto.OrderStatusUpdateDTO;
@@ -73,9 +74,32 @@ public class OrderQueryService {
         );
     }
 
-    public List<OrderHistoryDTO> getAllOrdersAdmin() {
+    public List<AdminOrderDTO> getAllOrdersAdmin() {
         return orderRepository.findAllByOrderByCreatedAtDesc().stream()
-                .map(this::toHistoryDTO)
+                .map(this::toAdminDTO)
                 .toList();
+    }
+
+    private AdminOrderDTO toAdminDTO(Order order) {
+        List<OrderItemHistoryDTO> items = orderItemRepository.findByOrderId(order.getId()).stream()
+                .map(this::toItemDTO)
+                .toList();
+
+        User customer = order.getUser();
+
+        return new AdminOrderDTO(
+                order.getId(),
+                order.getStatus(),
+                order.getTotalAmountCents(),
+                order.getShippingFeeCents(),
+                order.getDiscountCents() != null ? order.getDiscountCents() : 0,
+                order.getCouponCode(),
+                order.getShippingAddress(),
+                order.getPaymentGatewayId(),
+                customer != null ? customer.getName() : null,
+                customer != null ? customer.getEmail() : null,
+                order.getCreatedAt(),
+                items
+        );
     }
 }
