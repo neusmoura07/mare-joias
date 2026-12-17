@@ -12,6 +12,7 @@ import br.com.marejoias.checkout.service.OrderQueryService;
 import br.com.marejoias.identity.domain.entity.User;
 import br.com.marejoias.identity.domain.enums.Role;
 import br.com.marejoias.identity.repository.UserRepository;
+import br.com.marejoias.notification.service.OrderNotificationService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -38,6 +39,9 @@ class OrderQueryServiceTest {
 
     @Mock
     private UserRepository userRepository;
+
+    @Mock
+    private OrderNotificationService orderNotificationService;
 
     @InjectMocks
     private OrderQueryService orderQueryService;

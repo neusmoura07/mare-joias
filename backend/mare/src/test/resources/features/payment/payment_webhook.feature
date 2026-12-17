@@ -11,6 +11,7 @@ Funcionalidade: Processamento de Webhook de Pagamento
     Então a API de pagamentos deve retornar o status HTTP 200
     E o status do pedido na base de dados deve ser atualizado para "PAID"
     E o pagamento do pedido deve ter sido registado na base de dados
+    E uma notificação por e-mail de pagamento confirmado deve ter sido disparada para o cliente
 
   Cenário: Impedir processamento duplo de pagamento
     Dado que existe um pedido com o status "PAID"

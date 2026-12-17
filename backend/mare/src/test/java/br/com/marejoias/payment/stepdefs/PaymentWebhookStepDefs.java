@@ -13,6 +13,7 @@ import br.com.marejoias.identity.domain.entity.User;
 import br.com.marejoias.identity.domain.enums.Role;
 import br.com.marejoias.identity.repository.UserRepository;
 import br.com.marejoias.identity.service.TokenService;
+import br.com.marejoias.notification.service.EmailSender;
 import br.com.marejoias.payment.controller.dto.MercadoPagoPaymentDetails;
 import br.com.marejoias.payment.service.MercadoPagoPaymentService;
 import io.cucumber.java.pt.Dado;
@@ -36,6 +37,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeastOnce;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -68,6 +73,9 @@ public class PaymentWebhookStepDefs {
 
     @Autowired
     private MercadoPagoPaymentService mercadoPagoPaymentService;
+
+    @Autowired
+    private EmailSender emailSender;
 
     @Value("${mercadopago.webhook-secret}")
     private String webhookSecret;
@@ -290,6 +298,12 @@ public class PaymentWebhookStepDefs {
     public void o_pagamento_do_pedido_deve_ter_sido_registado_na_base_de_dados() {
         Order pedido = orderRepository.findById(currentOrderId).orElseThrow();
         assertNotNull(pedido.getPaymentGatewayId());
+    }
+
+    @Então("uma notificação por e-mail de pagamento confirmado deve ter sido disparada para o cliente")
+    public void uma_notificacao_por_email_de_pagamento_confirmado_deve_ter_sido_disparada_para_o_cliente() {
+        verify(emailSender, atLeastOnce()).sendHtmlEmail(
+                eq(currentOwner.getEmail()), anyString(), anyString(), anyString());
     }
 
     @Então("a API de pagamentos deve recusar a operação")

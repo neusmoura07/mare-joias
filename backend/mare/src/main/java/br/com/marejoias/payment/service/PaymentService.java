@@ -7,6 +7,7 @@ import br.com.marejoias.checkout.domain.entity.OrderItem;
 import br.com.marejoias.checkout.domain.entity.OrderStatus;
 import br.com.marejoias.checkout.repository.OrderItemRepository;
 import br.com.marejoias.checkout.repository.OrderRepository;
+import br.com.marejoias.notification.service.OrderNotificationService;
 import br.com.marejoias.payment.controller.dto.MercadoPagoPaymentDetails;
 import br.com.marejoias.payment.controller.dto.OrderPaymentSyncDTO;
 import jakarta.persistence.EntityNotFoundException;
@@ -42,6 +43,7 @@ public class PaymentService {
     private final ProductSizeRepository productSizeRepository;
     private final MercadoPagoWebhookVerifier webhookVerifier;
     private final MercadoPagoPaymentService mercadoPagoPaymentService;
+    private final OrderNotificationService orderNotificationService;
 
     @Transactional
     public void processWebhook(String xSignature, String xRequestId, String dataId, String eventType) {
@@ -79,10 +81,15 @@ public class PaymentService {
             throw new IllegalStateException("Este pedido já foi pago anteriormente");
         }
 
+        OrderStatus previousStatus = order.getStatus();
         aplicarDetalhesPagamento(order, details);
         orderRepository.save(order);
         log.info("Pedido atualizado via webhook. orderId={} paymentId={} status={}",
                 order.getId(), order.getPaymentGatewayId(), order.getStatus());
+
+        if (!OrderStatus.PAID.equals(previousStatus) && OrderStatus.PAID.equals(order.getStatus())) {
+            orderNotificationService.notifyOrderPaid(order);
+        }
     }
 
     /**
@@ -111,10 +118,15 @@ public class PaymentService {
             throw new AccessDeniedException("Pagamento não pertence ao pedido informado.");
         }
 
+        OrderStatus previousStatus = order.getStatus();
         aplicarDetalhesPagamento(order, details);
         orderRepository.save(order);
         log.info("Pedido sincronizado com o Mercado Pago. orderId={} paymentId={} status={}",
                 order.getId(), order.getPaymentGatewayId(), order.getStatus());
+
+        if (!OrderStatus.PAID.equals(previousStatus) && OrderStatus.PAID.equals(order.getStatus())) {
+            orderNotificationService.notifyOrderPaid(order);
+        }
 
         return OrderPaymentSyncDTO.from(order);
     }
