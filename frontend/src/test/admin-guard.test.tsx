@@ -186,6 +186,27 @@ describe("AdminLayout — guarda RBAC", () => {
       });
     });
   });
+
+  it("abre e fecha o menu drawer mobile do painel administrativo", async () => {
+    storeValidSession();
+    fetchMock.mockImplementation(() => Promise.resolve(jsonResponse([])));
+
+    render(createElement(AdminLayout));
+
+    const openButton = await screen.findByRole("button", { name: "Abrir menu administrativo" });
+    expect(screen.queryByRole("dialog", { name: "Menu administrativo" })).not.toBeInTheDocument();
+
+    openButton.click();
+
+    const drawer = await screen.findByRole("dialog", { name: "Menu administrativo" });
+    expect(within(drawer).getByText("Gestão de Vendas")).toBeInTheDocument();
+
+    within(drawer).getByRole("button", { name: "Fechar menu administrativo" }).click();
+
+    await waitFor(() => {
+      expect(screen.queryByRole("dialog", { name: "Menu administrativo" })).not.toBeInTheDocument();
+    });
+  });
 });
 
 describe("AdminDashboard — métricas", () => {

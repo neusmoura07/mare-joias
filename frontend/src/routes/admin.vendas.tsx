@@ -205,7 +205,7 @@ function VendasAdmin() {
   }
 
   return (
-    <div className="p-8">
+    <div className="p-4 sm:p-6 lg:p-8">
       <div className="mb-6">
         <h1 className="mb-1 flex items-center gap-2 text-3xl font-bold text-slate-800">
           <ShoppingBag className="size-7 text-yellow-600" /> Gestão de Vendas

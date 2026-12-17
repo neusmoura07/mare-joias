@@ -60,7 +60,7 @@ function ListaProdutosAdmin() {
   }
 
   return (
-    <div className="p-8">
+    <div className="p-4 sm:p-6 lg:p-8">
       <div className="flex flex-wrap justify-between items-center gap-4 mb-6">
         <div>
           <h1 className="text-3xl font-bold text-slate-800">Catálogo de Joias</h1>
