@@ -82,6 +82,32 @@ function EditarProdutoAdmin() {
     imageUrl: '', // Mantemos aqui apenas para repassar ao componente de imagem
     isFeatured: false,
   })
+  const [priceReais, setPriceReais] = useState('')
+
+  const parseReaisToCents = (raw: string): number => {
+    const cleaned = raw.replace(/[^\d.,]/g, '').trim()
+    if (!cleaned) return 0
+    const normalized = cleaned.includes(',')
+      ? cleaned.replace(/\./g, '').replace(',', '.')
+      : cleaned
+    const parsed = Number(normalized)
+    return Number.isFinite(parsed) && parsed >= 0 ? Math.round(parsed * 100) : 0
+  }
+
+  const handlePriceReaisChange = (value: string) => {
+    setPriceReais(value)
+    setFormData((prev) => ({
+      ...prev,
+      priceCents: parseReaisToCents(value),
+    }))
+  }
+
+  const handlePriceReaisBlur = () => {
+    const cents = parseReaisToCents(priceReais)
+    if (cents > 0) {
+      setPriceReais((cents / 100).toFixed(2).replace('.', ','))
+    }
+  }
 
   // 1. Carregar Dados da Joia
   useEffect(() => {
@@ -102,6 +128,7 @@ function EditarProdutoAdmin() {
           imageUrl: data.imageUrl ?? '',
           isFeatured: Boolean(data.isFeatured),
         })
+        setPriceReais((data.priceCents / 100).toFixed(2).replace('.', ','))
         setLegacyMaterial(data.material ?? '')
         setInitialSizes(data.sizes ?? [])
         setGalleryImages(data.images ?? [])
@@ -376,15 +403,18 @@ function EditarProdutoAdmin() {
         >
           <div className="max-w-xs">
             <label htmlFor="produto-preco" className="block text-sm font-medium text-gray-700">
-              Preço (em cêntimos)
+              Preço (R$)
             </label>
             <input
               id="produto-preco"
               required
-              type="number"
-              name="priceCents"
-              value={formData.priceCents}
-              onChange={handleChange}
+              type="text"
+              inputMode="decimal"
+              name="priceReais"
+              value={priceReais}
+              onChange={(e) => handlePriceReaisChange(e.target.value)}
+              onBlur={handlePriceReaisBlur}
+              placeholder="129,90"
               className="mt-1 block w-full rounded-md border-gray-300 shadow-sm border p-2"
             />
           </div>
