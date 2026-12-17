@@ -50,11 +50,21 @@ export const Route = createFileRoute("/produto/$slug")({
   ) 
 });
 
+const isPrata925Product = (product: Product): boolean => {
+  const candidate = product as Product & { materialName?: string | null };
+  const fields = [candidate.categoryName, candidate.materialName, candidate.material];
+
+  return fields.some(
+    (value) => typeof value === "string" && value.toLowerCase().includes("prata 925")
+  );
+};
+
 function ProductPage() {
   const { product, relatedProducts } = Route.useLoaderData();
   
   const initialSize = product.sizes && product.sizes.length > 0 ? product.sizes[0].sizeName : "Único";
   const [size, setSize] = useState(initialSize);
+  const showPrata925Guarantee = isPrata925Product(product);
   
   // 1. Lógica de Stock: Encontra o stock do tamanho selecionado
   const selectedSizeObj = product.sizes?.find((s) => s.sizeName === size);
@@ -105,10 +115,6 @@ function ProductPage() {
                   </Button>
                 ))}
               </div>
-              {/* Aviso visual de baixo stock */}
-              {availableStock > 0 && availableStock <= 3 && (
-                <p className="mt-3 text-xs text-red-500">Restam apenas {availableStock} unidades deste tamanho!</p>
-              )}
             </div>
             
             <div className="mt-8 flex gap-3">
@@ -150,10 +156,12 @@ function ProductPage() {
                 <Truck className="size-5 text-gold" />
                 <span>Frete grátis acima de R$ 399</span>
               </div>
-              <div className="flex items-center gap-3">
-                <ShieldCheck className="size-5 text-gold" />
-                <span>Garantia de 1 ano</span>
-              </div>
+              {showPrata925Guarantee && (
+                <div className="flex items-center gap-3">
+                  <ShieldCheck className="size-5 text-gold" />
+                  <span>Garantia exclusiva para peças em Prata 925</span>
+                </div>
+              )}
             </div>
           </div>
         </div>
