@@ -12,7 +12,7 @@ import {
 } from "@/services/heroService";
 
 export const Route = createFileRoute("/admin/vitrine")({
-  head: () => ({ meta: [{ title: "Vitrine — MARÉ" }] }),
+  head: () => ({ meta: [{ title: "MARÉ JOIAS" }] }),
   component: AdminVitrine,
 });
 

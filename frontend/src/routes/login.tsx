@@ -41,7 +41,7 @@ export const Route = createFileRoute("/login")({
   },
   head: () => ({
     meta: [
-      { title: "Entrar na sua conta — MARÉ" },
+      { title: "MARÉ JOIAS" },
       {
         name: "description",
         content: "Acesse sua conta MARÉ para acompanhar pedidos e finalizar suas compras.",

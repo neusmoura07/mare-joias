@@ -27,7 +27,7 @@ function WhatsAppIcon({ className }: { className?: string }) {
 export const Route = createFileRoute("/")({
   head: () => ({
     meta: [
-      { title: "Maré Joias — Prata 925 & Semijoias" },
+      { title: "MARÉ JOIAS" },
       {
         name: "description",
         content: "Joias em Prata 925 e semijoias autorais, marcantes e feitas para usar do seu jeito.",

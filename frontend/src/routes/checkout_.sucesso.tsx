@@ -6,7 +6,7 @@ export const Route = createFileRoute("/checkout_/sucesso")({
   validateSearch: parseMercadoPagoReturnSearch,
   head: () => ({
     meta: [
-      { title: "Pagamento aprovado — MARÉ" },
+      { title: "MARÉ JOIAS" },
       {
         name: "description",
         content: "Seu pagamento foi aprovado e o pedido de joias MARÉ já está em preparação.",

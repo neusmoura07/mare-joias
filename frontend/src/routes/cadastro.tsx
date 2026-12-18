@@ -10,7 +10,7 @@ import { ApiHttpError, registerUser } from "@/services/api";
 export const Route = createFileRoute("/cadastro")({
   head: () => ({
     meta: [
-      { title: "Criar conta — MARÉ" },
+      { title: "MARÉ JOIAS" },
       {
         name: "description",
         content: "Crie sua conta MARÉ e acompanhe seus pedidos de joias em prata 925.",
