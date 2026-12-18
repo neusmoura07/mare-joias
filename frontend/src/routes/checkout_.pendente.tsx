@@ -6,7 +6,7 @@ export const Route = createFileRoute("/checkout_/pendente")({
   validateSearch: parseMercadoPagoReturnSearch,
   head: () => ({
     meta: [
-      { title: "Pagamento em análise — MARÉ" },
+      { title: "MARÉ JOIAS" },
       {
         name: "description",
         content: "Seu pagamento está em análise no Mercado Pago e será confirmado em breve.",

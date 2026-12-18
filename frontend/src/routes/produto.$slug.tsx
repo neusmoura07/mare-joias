@@ -34,7 +34,7 @@ export const Route = createFileRoute("/produto/$slug")({
   }, 
   head: ({ loaderData }) => ({ 
     meta: [
-      { title: loaderData ? `${loaderData.product.name} — MARÉ` : "Produto não encontrado — MARÉ" }, 
+      { title: "MARÉ JOIAS" }, 
       { name: "description", content: loaderData?.product.description ?? "Peça indisponível." }, 
       { property: "og:title", content: loaderData ? `${loaderData.product.name} — MARÉ` : "Produto não encontrado — MARÉ" }, 
       { property: "og:description", content: loaderData?.product.description ?? "Peça indisponível." }, 

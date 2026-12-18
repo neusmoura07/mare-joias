@@ -25,7 +25,7 @@ import { Spinner, LoadingOverlay } from "@/components/ui/spinner";
 export const Route = createFileRoute("/checkout")({
   head: () => ({
     meta: [
-      { title: "Checkout seguro — MARÉ" },
+      { title: "MARÉ JOIAS" },
       { name: "description", content: "Finalize seu pedido de joias com segurança." },
     ],
   }),

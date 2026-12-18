@@ -73,7 +73,7 @@ export const Route = createFileRoute("/catalogo")({
 
     return result;
   },
-  head: () => ({ meta: [{ title: "Coleção de Joias em Prata — MARÉ" }, { name: "description", content: "Explore anéis, colares, brincos e pulseiras em prata 925." }, { property: "og:title", content: "Coleção de Joias em Prata — MARÉ" }, { property: "og:description", content: "Joias autorais em prata 925 para usar do seu jeito." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
+  head: () => ({ meta: [{ title: "MARÉ JOIAS" }, { name: "description", content: "Explore anéis, colares, brincos e pulseiras em prata 925." }, { property: "og:title", content: "Coleção de Joias em Prata — MARÉ" }, { property: "og:description", content: "Joias autorais em prata 925 para usar do seu jeito." }, { property: "og:type", content: "website" }, { name: "twitter:card", content: "summary_large_image" }] }),
   component: CatalogPage,
 });
 

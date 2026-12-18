@@ -14,7 +14,7 @@ import {
 } from "@/services/categoryService";
 
 export const Route = createFileRoute("/admin/categorias")({
-  head: () => ({ meta: [{ title: "Categorias — MARÉ" }] }),
+  head: () => ({ meta: [{ title: "MARÉ JOIAS" }] }),
   component: AdminCategorias,
 });
 

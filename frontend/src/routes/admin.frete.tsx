@@ -17,7 +17,7 @@ import {
 } from "@/services/shippingService";
 
 export const Route = createFileRoute("/admin/frete")({
-  head: () => ({ meta: [{ title: "Frete e Cidades — MARÉ" }] }),
+  head: () => ({ meta: [{ title: "MARÉ JOIAS" }] }),
   component: AdminFrete,
 });
 

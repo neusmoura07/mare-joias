@@ -6,7 +6,7 @@ export const Route = createFileRoute("/checkout_/erro")({
   validateSearch: parseMercadoPagoReturnSearch,
   head: () => ({
     meta: [
-      { title: "Pagamento não concluído — MARÉ" },
+      { title: "MARÉ JOIAS" },
       {
         name: "description",
         content: "Seu pagamento não foi concluído ou foi cancelado. Nenhum valor foi cobrado.",

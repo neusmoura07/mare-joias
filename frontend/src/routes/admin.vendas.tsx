@@ -16,7 +16,7 @@ import { formatCurrency } from "@/lib/format";
 import { httpGet, httpPatch } from "@/lib/http";
 
 export const Route = createFileRoute("/admin/vendas")({
-  head: () => ({ meta: [{ title: "Gestão de Vendas — MARÉ" }] }),
+  head: () => ({ meta: [{ title: "MARÉ JOIAS" }] }),
   component: VendasAdmin,
 });
 

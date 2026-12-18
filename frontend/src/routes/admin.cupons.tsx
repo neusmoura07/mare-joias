@@ -17,7 +17,7 @@ import {
 } from "@/services/couponService";
 
 export const Route = createFileRoute("/admin/cupons")({
-  head: () => ({ meta: [{ title: "Cupons de desconto — MARÉ" }] }),
+  head: () => ({ meta: [{ title: "MARÉ JOIAS" }] }),
   component: AdminCupons,
 });
 

@@ -25,7 +25,7 @@ import {
 export const Route = createFileRoute("/admin/")({
   head: () => ({
     meta: [
-      { title: "Dashboard — MARÉ" },
+      { title: "MARÉ JOIAS" },
       { name: "description", content: "Visão geral de pedidos, receita e catálogo da MARÉ." },
     ],
   }),
